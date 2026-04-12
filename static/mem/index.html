@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2e7d32">
+  <title>Мемори — Краеведческий музей</title>
+  <link rel="preload" href="images/rubashka.jpg" as="image">
+  <script src="https://telegram.org/js/telegram-web-app.js" async></script>
+  <style>
+    * { box-sizing: border-box; }
+    html {
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    html, body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+      padding: 12px;
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      padding-top: max(12px, env(safe-area-inset-top));
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #e8f5e9;
+      background: var(--tg-theme-bg-color, #e8f5e9);
+      color: #1b5e20;
+      color: var(--tg-theme-text-color, #1b5e20);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      font-size: 1.25rem;
+      color: var(--tg-theme-text-color, #2e7d32);
+      margin: 0 0 8px;
+    }
+    .subtitle {
+      font-size: 0.875rem;
+      color: var(--tg-theme-hint-color, #558b2f);
+      margin-bottom: 16px;
+      text-align: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-width: 360px;
+      width: 100%;
+      min-width: 240px;
+      min-height: 280px;
+      margin: 0 auto;
+    }
+    .card {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+    .card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .card .card-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      background: #f5f5f5;
+      background: var(--tg-theme-secondary-bg-color, #f5f5f5);
+    }
+    .card .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .card .card-back {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .card-back-wrap {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .card-back-wrap .card-back-placeholder {
+      position: absolute;
+      inset: 0;
+    }
+    .card:hover:not(.revealed):not(.pending) {
+      transform: scale(1.05);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+    }
+    .card.revealed, .card.pending {
+      cursor: default;
+      background: var(--tg-theme-secondary-bg-color, #f1f8e9);
+    }
+    .card.hidden {
+      background: transparent;
+    }
+    .card.hidden .card-face {
+      display: none;
+    }
+    .card.hidden .card-back-wrap {
+      display: block;
+    }
+    .card:not(.hidden) .card-back-wrap {
+      display: none;
+    }
+    .card.hidden .card-placeholder.card-face {
+      display: none;
+    }
+    .card.hidden .card-placeholder:not(.card-face) {
+      display: flex;
+    }
+    .card.hidden .card-back {
+      display: block;
+    }
+    .card:not(.hidden) .card-back {
+      display: none;
+    }
+    .card.matched {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .card:not(.hidden) .card-placeholder:not(.card-face) {
+      display: none;
+    }
+    .card.no-match {
+      animation: shake 0.4s ease;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+    .win-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      color: var(--tg-theme-text-color, #000);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 20px;
+    }
+    .win-overlay.visible {
+      display: flex;
+    }
+    .win-box {
+      background: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #000);
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 320px;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+    }
+    .win-box h2 { margin: 0 0 12px; color: var(--tg-theme-text-color, #2e7d32); font-size: 1.5rem; }
+    .win-box p { margin: 0; color: var(--tg-theme-hint-color, #555); line-height: 1.5; }
+    .moves { margin-top: 12px; font-size: 0.875rem; color: var(--tg-theme-hint-color, #888); }
+    .btn-play-again {
+      margin-top: 16px;
+      padding: 10px 20px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: none;
+      background: var(--tg-theme-button-color, #2e7d32);
+      color: var(--tg-theme-button-text-color, #fff);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Мемори</h1>
+  <p class="subtitle">Выставка мобильной фотографии природы. Найдите пары карточек.</p>
+  <p id="load-hint" class="subtitle" style="margin-top:8px;">Загрузка…</p>
+  <div class="moves" id="moves">Ходов: 0</div>
+  <div class="grid" id="grid"></div>
+  <div class="win-overlay" id="winOverlay">
+    <div class="win-box">
+      <h2>🎉 Все пары найдены!</h2>
+      <p>Приходите на выставку мобильной фотографии на Ползунова, 39 — там вся экспозиция вживую 📷</p>
+      <p class="moves" id="winMoves"></p>
+      <button type="button" onclick="resetGame()" class="btn-play-again">Играть ещё</button>
+    </div>
+  </div>
+
+  <script>
+(function(){
+  'use strict';
+  function getMemoryBase(){var p=(typeof location!=='undefined'&&location.pathname)||'';if(p.endsWith('/'))return p;var i=p.lastIndexOf('/');return (i>=0?p.substring(0,i+1):'/');}
+  var MEMORY_BASE=getMemoryBase(),IMAGE_BASE=MEMORY_BASE+'images/',GRID_SIZE=4,TOTAL=16,PAIRS=8;
+  function fullImageUrl(n){var o=(typeof location!=='undefined'&&location.origin)||'';if(!o)return IMAGE_BASE+n;return o+(IMAGE_BASE.charAt(0)==='/'?IMAGE_BASE:'/'+IMAGE_BASE)+n;}
+  var PLACEHOLDER_BACK='\uD83C\uDCCF',PLACEHOLDER_FACES=['\uD83C\uDF32','\uD83C\uDF33','\uD83C\uDF38','\uD83C\uDC8B','\uD83D\uDCF7','\uD83C\uDF3F','\uD83C\uDF40','\uD83E\uDD8C'];
+  var allFaceImages=[],cardImages=[],cells=[],revealed=new Set(),pending=[],moves=0,locked=false,playedSent=false;
+  function shuffle(a){var b=a.slice(),i,j,t;for(i=b.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=b[i];b[i]=b[j];b[j]=t;}return b;}
+  function pickRandom(){var list=allFaceImages.length?allFaceImages.slice():[];if(!list.length){for(var i=1;i<=9;i++)list.push('memory'+i+'.jpg');}
+  if(list.length>=PAIRS)list=shuffle(list).slice(0,PAIRS);else while(list.length<PAIRS)list.push(list[Math.floor(Math.random()*list.length)]);return list;}
+  function expand(){try{if(window.Telegram&&window.Telegram.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}}catch(e){}}
+  if(window.Telegram&&window.Telegram.WebApp)expand();
+  document.addEventListener('DOMContentLoaded',expand);setTimeout(expand,50);setTimeout(expand,300);
+  function prepareGrid(){cardImages=pickRandom();var ids=[];for(var p=0;p<PAIRS;p++)ids.push(p,p);ids=shuffle(ids);cells=ids.map(function(id,i){return{imageId:id,index:i};});
+  revealed.clear();pending=[];moves=0;locked=false;playedSent=false;
+  var el=document.getElementById('moves');if(el)el.textContent='Ходов: 0';el=document.getElementById('load-hint');if(el)el.style.display='none';el=document.getElementById('winOverlay');if(el)el.classList.remove('visible');}
+  function preloadSequential(list,done){var idx=0;function next(){if(idx>=list.length){done();return;}var im=new Image();im.onload=im.onerror=function(){idx++;next();};im.src=fullImageUrl(list[idx]);}next();}
+  function buildGrid(){prepareGrid();preloadSequential(cardImages,function(){render();setTimeout(function(){var g=document.getElementById('grid'),h=document.getElementById('load-hint');if(g&&h&&h.style.display!=='none'&&!g.children.length){h.textContent='Не загрузилось? Откройте ссылку в браузере.';h.style.display='block';}},4000);});}
+  function render(){var grid=document.getElementById('grid');if(!grid)return;grid.innerHTML='';
+  for(var idx=0;idx<cells.length;idx++){var c=cells[idx],div=document.createElement('div');div.className='card';
+  if(revealed.has(idx)){div.classList.add('matched');grid.appendChild(div);continue;}
+  div.setAttribute('data-index',''+idx);var bw=document.createElement('div');bw.className='card-back-wrap';var bp=document.createElement('div');bp.className='card-placeholder card-back-placeholder';bp.textContent=PLACEHOLDER_BACK;bw.appendChild(bp);
+  var bi=document.createElement('img');bi.className='card-back';bi.alt='';bi.style.display='none';bi.onload=function(){var p=this.previousElementSibling;if(p)p.style.display='none';this.style.display='block';};bi.onerror=function(){var p=this.previousElementSibling;if(p)p.style.display='flex';};bi.src=fullImageUrl('rubashka.jpg');bw.appendChild(bi);div.appendChild(bw);
+  if(revealed.has(idx)||pending.indexOf(idx)!==-1){var img=document.createElement('img');img.className='card-face';img.src=fullImageUrl(cardImages[c.imageId]);img.alt='';img.setAttribute('data-face-id',''+c.imageId);img.onerror=function(){var pl=document.createElement('div');pl.className='card-placeholder card-face';pl.textContent=PLACEHOLDER_FACES[parseInt(this.getAttribute('data-face-id'),10)%PLACEHOLDER_FACES.length];this.parentNode.replaceChild(pl,this);};div.appendChild(img);div.classList.add('revealed');if(pending.indexOf(idx)!==-1)div.classList.add('pending');}else div.classList.add('hidden');
+  div.addEventListener('click',(function(i){return function(){flip(i);};})(idx));grid.appendChild(div);}}
+  function flip(idx){if(locked||revealed.has(idx)||pending.indexOf(idx)!==-1)return;var card=cells[idx];
+  if(pending.length===0){pending=[idx];render();return;}
+  if(pending.length===1){var first=pending[0];moves++;var me=document.getElementById('moves');if(me)me.textContent='Ходов: '+moves;pending=[first,idx];render();
+  if(cells[first].imageId===card.imageId){revealed.add(first);revealed.add(idx);if(!playedSent&&window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.sendData)try{window.Telegram.WebApp.sendData(JSON.stringify({result:'played',moves:moves}));playedSent=true;}catch(e){}
+  pending=[];setTimeout(render,300);if(revealed.size===TOTAL)setTimeout(showWin,400);}else{locked=true;var pc=document.querySelectorAll('.card.pending');for(var i=0;i<pc.length;i++)pc[i].classList.add('no-match');setTimeout(function(){pending=[];locked=false;render();},1200);}}}
+  function showWin(){var wm=document.getElementById('winMoves');if(wm)wm.textContent='Ходов: '+moves;var wo=document.getElementById('winOverlay');if(wo)wo.classList.add('visible');
+  if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.sendData)try{window.Telegram.WebApp.sendData(JSON.stringify({result:'won',moves:moves}));}catch(e){}
+  if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.MainButton){window.Telegram.WebApp.MainButton.setText('Играть ещё');window.Telegram.WebApp.MainButton.onClick(resetGame);window.Telegram.WebApp.MainButton.show();}}
+  window.resetGame=function(){if(window.Telegram&&window.Telegram.WebApp&&window.Telegram.WebApp.MainButton)window.Telegram.WebApp.MainButton.hide();var wo=document.getElementById('winOverlay');if(wo)wo.classList.remove('visible');buildGrid();};
+  (function(){
+    var rubashkaReady=false,imagesReady=false,gridBuilt=false;
+    var tRubashka,tImages;
+    function tryBuildGrid(){if(gridBuilt||!rubashkaReady||!imagesReady)return;gridBuilt=true;if(tRubashka)clearTimeout(tRubashka);if(tImages)clearTimeout(tImages);buildGrid();}
+    var rubashka=new Image();rubashka.onload=rubashka.onerror=function(){rubashkaReady=true;tryBuildGrid();};rubashka.src=fullImageUrl('rubashka.jpg');tRubashka=setTimeout(function(){rubashkaReady=true;tryBuildGrid();},4500);
+    tImages=setTimeout(function(){imagesReady=true;tryBuildGrid();},12000);
+    fetch(MEMORY_BASE+'images.json').then(function(r){return r.json();}).then(function(d){if(d&&Array.isArray(d.images)&&d.images.length)allFaceImages=d.images;}).catch(function(){}).finally(function(){imagesReady=true;tryBuildGrid();});
+  })();
+})();
+  </script>
+</body>
+</html>

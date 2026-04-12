@@ -1,0 +1,17 @@
+---
+description: Источники парсинга афиши myagkm.ru и расписание запуска
+globs: "**/afisha_parser.py,**/run_parse_afisha.py,**/AFISHA_RULES.md,**/vps-deploy.md"
+alwaysApply: false
+---
+
+# Источники парсинга афиши АГКМ
+
+## Правило
+
+Список карточек афиши для парсинга в первую очередь берётся из **публичного API ленты Tilda** (`feeds.tildaapi.<zone>/api/getfeed/`), параметры `feeduid` и `recid` извлекаются из HTML `/afisha` (см. `services/afisha_parser.py` → `fetch_tpost_urls_via_tilda_feed`). Дополнительно — любые ссылки `/tpost/` в HTML. Резерв: `DEFAULT_TPOST_URLS` и `AFISHA_TPOST_URLS` в `run_parse_afisha.py` / `.env`.
+
+Опционально в `.env`: `AFISHA_TILDA_FEEDUID`, `AFISHA_TILDA_RECID`, `AFISHA_TILDA_ROOT_ZONE` (например `com`).
+
+## Расписание
+
+Парсинг должен запускаться **каждый день в 6:00 МСК**, чтобы подхватывать новые и обновлённые мероприятия с известных страниц tpost.

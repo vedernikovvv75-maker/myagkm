@@ -1,0 +1,53 @@
+# Шаблон переменных окружения → скопируйте в файл ".env" и заполните (см. _prompts/NEW_BOT_CHECKLIST.md).
+# Рекомендуется Python 3.10+ на сервере.
+
+# Токен бота Telegram (получить у @BotFather → /newbot)
+BOT_TOKEN=
+
+# Подключение к PostgreSQL
+DATABASE_URL=postgresql://user:password@localhost:5432/myagkm
+
+# Часовой пояс музея (Asia/Barnaul = +7)
+TZ=Asia/Barnaul
+
+# URL анкеты «Я уже был / сейчас в музее» (по умолчанию — форма Минкультуры МКРФ)
+# SURVEY_URL=https://forms.mkrf.ru/e/2579/xTPLeBU7/?ap_orgcode=111006
+
+# Прокси для api.telegram.org — в РФ почти обязателен (иначе SSL timeout / Cannot connect to host).
+# Запустите VPN/локальный прокси и укажите адрес, например:
+# TELEGRAM_PROXY=socks5://127.0.0.1:1080
+# или TELEGRAM_PROXY=http://127.0.0.1:7890
+# Для socks5 в venv: pip install aiohttp-socks (уже в requirements.txt)
+
+# Опционально: таймаут запросов к Telegram API в секундах (по умолчанию 90; при таймаутах увеличьте, например 120)
+# TELEGRAM_REQUEST_TIMEOUT=90
+
+# Опционально: пауза перед переподключением при обрыве связи (сек; по умолчанию 10)
+# BOT_RECONNECT_DELAY=10
+
+# Опционально: список URL tpost для парсинга афиши (через запятую; резерв, если API ленты Tilda недоступен)
+# AFISHA_TPOST_URLS=
+
+# Каналы Telegram: из публичных постов (https://t.me/s/username) подтягиваются ссылки на myagkm.ru/tpost/...
+# По умолчанию: agkm1823, kraeved4sky. Свой список — через запятую. Отключить: AFISHA_TELEGRAM_CHANNELS=-
+# AFISHA_TELEGRAM_CHANNELS=agkm1823,kraeved4sky
+# Сколько страниц ленты t.me/s на канал (по умолчанию 5, макс. 30)
+# AFISHA_TELEGRAM_PAGES=5
+
+# Опционально: переопределить ленту Tilda на /afisha (обычно не нужно — берётся из HTML страницы)
+# AFISHA_TILDA_FEEDUID=650211107501
+# AFISHA_TILDA_RECID=853359937
+# AFISHA_TILDA_ROOT_ZONE=com
+
+# Опционально: прокси только для парсера афиши (если нужен отдельно от TELEGRAM_PROXY)
+# AFISHA_PROXY=
+
+# Перед парсингом снять is_actual со всех событий, затем заново поднять из сайта + t.me/s (полная пересборка афиши)
+# AFISHA_FULL_REFRESH=1
+
+# Игра «Мемори»: порт HTTP-сервера для раздачи по пути /mem (по умолчанию 8080). Игра доступна по http://host:PORT/mem/
+# MEMORY_SERVER_PORT=8080
+
+# YandexGPT: ответ на произвольный текст пользователя (ключ и каталог — в Yandex Cloud)
+# YANDEX_GPT_API_KEY=
+# YANDEX_GPT_FOLDER_ID=

@@ -1,0 +1,15 @@
+[Unit]
+Description=Telegram bot AGKM (myagkm)
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/myagkm-bot
+Environment=PATH=/opt/myagkm-bot/.venv/bin:/usr/bin
+ExecStart=/opt/myagkm-bot/.venv/bin/python3 main.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
