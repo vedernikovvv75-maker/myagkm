@@ -1,8 +1,14 @@
 # Деплой кода на VPS и запуск парсера афиши на сервере (результаты пишутся в БД на VPS).
 # Запуск: из корня проекта  .\scripts\deploy-and-parse-afisha.ps1
+#
+# $env:MYAGKM_VPS = "root@your-server.example"
 
 $ErrorActionPreference = "Stop"
-$VPS = "root@185.125.218.93"
+if (-not $env:MYAGKM_VPS -or -not $env:MYAGKM_VPS.Trim()) {
+    Write-Error 'Задайте $env:MYAGKM_VPS перед запуском (см. deploy-to-vps.ps1).'
+    exit 1
+}
+$VPS = $env:MYAGKM_VPS.Trim()
 $REMOTE_DIR = "/opt/myagkm-bot"
 
 $projectRoot = Split-Path $PSScriptRoot -Parent
@@ -10,7 +16,7 @@ if (-not (Test-Path "$projectRoot\main.py")) {
     $projectRoot = (Get-Location).Path
 }
 if (-not (Test-Path "$projectRoot\main.py")) {
-    Write-Error "Запустите из корня проекта (D:\vibe-coding\myagkm):  .\scripts\deploy-and-parse-afisha.ps1"
+    Write-Error "Запустите из корня репозитория: .\scripts\deploy-and-parse-afisha.ps1"
 }
 
 # 1) Деплой кода

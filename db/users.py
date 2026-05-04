@@ -1,11 +1,11 @@
 """Пользователи бота (лиды). Регистрация по tg_id."""
-from typing import Optional
 
 import asyncpg
+
 from db.pool import get_pool
 
 
-async def get_user_by_tg_id(tg_id: int) -> Optional[asyncpg.Record]:
+async def get_user_by_tg_id(tg_id: int) -> asyncpg.Record | None:
     """Возвращает полную строку users по tg_id или None, если пользователя нет."""
     pool = get_pool()
     return await pool.fetchrow(
@@ -14,7 +14,9 @@ async def get_user_by_tg_id(tg_id: int) -> Optional[asyncpg.Record]:
     )
 
 
-async def get_or_create_user(tg_id: int, username: Optional[str] = None, first_name: Optional[str] = None) -> asyncpg.Record:
+async def get_or_create_user(
+    tg_id: int, username: str | None = None, first_name: str | None = None
+) -> asyncpg.Record:
     pool = get_pool()
     row = await pool.fetchrow(
         "SELECT id FROM users WHERE tg_id = $1",

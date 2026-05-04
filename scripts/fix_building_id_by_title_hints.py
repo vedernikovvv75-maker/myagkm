@@ -69,11 +69,15 @@ async def main(dry_run: bool) -> None:
                 continue
 
             if not dry_run:
-                await conn.execute("UPDATE events SET building_id = $1 WHERE id = $2", inferred, r["id"])
+                await conn.execute(
+                    "UPDATE events SET building_id = $1 WHERE id = $2", inferred, r["id"]
+                )
             updated += 1
 
         if dry_run:
-            print(f"Dry-run done. candidates={candidates} unchanged={unchanged} would_update={updated}")
+            print(
+                f"Dry-run done. candidates={candidates} unchanged={unchanged} would_update={updated}"
+            )
         else:
             print(f"Update done. candidates={candidates} unchanged={unchanged} updated={updated}")
 
@@ -86,4 +90,3 @@ if __name__ == "__main__":
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     asyncio.run(main(dry_run=args.dry_run))
-

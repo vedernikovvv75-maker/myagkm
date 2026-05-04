@@ -1,12 +1,17 @@
 """
-Точка входа бота АГКМ (краеведческий музей).
-Перед запуском: скопировать EnvExample в .env и заполнить BOT_TOKEN, DATABASE_URL.
-Если api.telegram.org недоступен (блокировка, 1236, SSL timeout): задайте в .env рабочий TELEGRAM_PROXY.
+Museum Telegram bot: async polling, PostgreSQL pool, static game server, aiogram routers.
+
+Application entry: load_dotenv(); init asyncpg; start HTTP for /mem/ (Memori); register
+handlers (afisha, visit planning, teacher flows, survey link, YandexGPT fallback); recover
+from Telegram network errors using optional TELEGRAM_PROXY.
+
+Перед запуском: EnvExample → .env (BOT_TOKEN, DATABASE_URL). Если api.telegram.org
+недоступен — задайте TELEGRAM_PROXY в .env (VPN/прокси).
 """
+
 import asyncio
 import logging
 import os
-from typing import Optional
 
 from dotenv import load_dotenv
 
@@ -20,14 +25,14 @@ from aiogram.exceptions import TelegramNetworkError
 from aiogram.filters import ExceptionTypeFilter
 from aiogram.types import ErrorEvent
 
-from db.pool import init_pool, close_pool
+from db.pool import close_pool, init_pool
 from handlers import (
-    start_router,
     afisha_router,
-    plan_visit_router,
-    teacher_router,
-    survey_router,
     fallback_router,
+    plan_visit_router,
+    start_router,
+    survey_router,
+    teacher_router,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -39,7 +44,7 @@ except ImportError:
     AiohttpProxyError = None
 
 
-def _proxy_hint_log(prefix: str, exc: Optional[BaseException] = None) -> None:
+def _proxy_hint_log(prefix: str, exc: BaseException | None = None) -> None:
     proxy_val = os.getenv("TELEGRAM_PROXY", "").strip()
     extra = f" Детали: {exc}" if exc else ""
     logger.error(
@@ -62,7 +67,8 @@ async def _verify_telegram_api(bot: Bot) -> None:
         _proxy_hint_log("", e)
         await bot.session.close()
         raise SystemExit(
-            "Не удаётся подключиться к api.telegram.org. Задайте TELEGRAM_PROXY в .env и перезапустите бота."
+            "Не удаётся подключиться к api.telegram.org. "
+            "Задайте TELEGRAM_PROXY в .env и перезапустите бота."
         ) from e
 
 
@@ -75,13 +81,18 @@ async def main() -> None:
     memory_port = int(os.getenv("MEMORY_SERVER_PORT", "8080"))
     try:
         from static_server import start_static_server
+
         await start_static_server(port=memory_port)
     except Exception as e:
         logger.warning("Сервер игры Мемори не запущен: %s", e)
     proxy = os.getenv("TELEGRAM_PROXY", "").strip() or None
     # Таймаут запросов к API (сек); при нестабильной сети можно увеличить
     request_timeout = float(os.getenv("TELEGRAM_REQUEST_TIMEOUT", "90"))
-    session = AiohttpSession(proxy=proxy, timeout=request_timeout) if proxy else AiohttpSession(timeout=request_timeout)
+    session = (
+        AiohttpSession(proxy=proxy, timeout=request_timeout)
+        if proxy
+        else AiohttpSession(timeout=request_timeout)
+    )
     bot = Bot(
         token=token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -91,7 +102,7 @@ async def main() -> None:
 
     @dp.errors(ExceptionTypeFilter(TelegramNetworkError))
     async def _on_telegram_network_error(event: ErrorEvent) -> bool:
-        """Не ронять процесс из-за одного сбоя сети при answer(); в лог — краткая подсказка про прокси."""
+        """При сбое сети в answer() не ронять процесс; в лог — подсказка про прокси."""
         _proxy_hint_log("[апдейт] ", event.exception)
         return True
 
@@ -115,7 +126,12 @@ async def main() -> None:
             except TelegramNetworkError as e:
                 msg = str(e).lower()
                 is_timeout = "timeout" in msg or "ssl handshake" in msg
-                is_conn = "cannot connect" in msg or "1236" in msg or "clientconnector" in msg or "connection" in msg
+                is_conn = (
+                    "cannot connect" in msg
+                    or "1236" in msg
+                    or "clientconnector" in msg
+                    or "connection" in msg
+                )
                 is_disconnect = "server disconnected" in msg or "disconnected" in msg
                 if is_disconnect and not is_timeout and not is_conn:
                     logger.warning(
@@ -131,7 +147,11 @@ async def main() -> None:
                     await close_pool()
                     await asyncio.sleep(reconnect_delay)
                     continue
-                logger.warning("Ошибка сети Telegram: %s. Переподключение через %.0f сек...", e, reconnect_delay)
+                logger.warning(
+                    "Ошибка сети Telegram: %s. Переподключение через %.0f сек...",
+                    e,
+                    reconnect_delay,
+                )
                 await asyncio.sleep(reconnect_delay)
                 continue
             except Exception as e:
@@ -141,19 +161,22 @@ async def main() -> None:
                 if err:
                     proxy_val = os.getenv("TELEGRAM_PROXY", "").strip()
                     logger.error(
-                        "Прокси недоступен (%s). Очистите TELEGRAM_PROXY в .env или запустите прокси.",
+                        "Прокси недоступен (%s). Очистите TELEGRAM_PROXY в .env или "
+                        "запустите прокси.",
                         proxy_val or "не задан",
                     )
                     await close_pool()
                     await bot.session.close()
                     raise SystemExit(
-                        "Не удалось подключиться к прокси. Закомментируйте или удалите TELEGRAM_PROXY в .env для работы без прокси."
+                        "Не удалось подключиться к прокси. Закомментируйте или удалите "
+                        "TELEGRAM_PROXY в .env для работы без прокси."
                     ) from e
                 raise
             else:
                 break
     finally:
         from static_server import stop_static_server
+
         await stop_static_server()
         await close_pool()
         await bot.session.close()

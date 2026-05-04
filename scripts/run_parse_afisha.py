@@ -7,10 +7,10 @@
   AFISHA_FULL_REFRESH=1 python scripts/run_parse_afisha.py
   или: python scripts/run_parse_afisha.py --full-refresh
 """
+
 import asyncio
 import os
 import sys
-from typing import List, Optional, Tuple
 
 from dotenv import load_dotenv
 
@@ -20,7 +20,7 @@ load_dotenv()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import asyncpg
-from aiohttp import ClientSession, ClientResponseError
+from aiohttp import ClientResponseError, ClientSession
 
 from services.afisha_parser import (
     deactivate_implausible_event_times,
@@ -49,7 +49,7 @@ DEFAULT_TPOST_URLS = [
 ]
 
 
-def get_tpost_urls_fallback() -> List[str]:
+def get_tpost_urls_fallback() -> list[str]:
     """Список из .env или дефолтный (используется, если с /afisha не извлекли ссылки)."""
     urls_str = os.getenv("AFISHA_TPOST_URLS", "").strip()
     if urls_str:
@@ -57,7 +57,7 @@ def get_tpost_urls_fallback() -> List[str]:
     return DEFAULT_TPOST_URLS
 
 
-def _env_opt(name: str) -> Optional[str]:
+def _env_opt(name: str) -> str | None:
     v = os.getenv(name, "").strip()
     return v or None
 
@@ -69,7 +69,7 @@ def _want_full_refresh() -> bool:
     return v in ("1", "true", "yes", "on")
 
 
-async def get_tpost_urls(session: ClientSession, proxy: Optional[str]) -> Tuple[List[str], str]:
+async def get_tpost_urls(session: ClientSession, proxy: str | None) -> tuple[list[str], str]:
     """
     Источники (по приоритету):
     1) Публичный API ленты Tilda (параметры из HTML /afisha или из .env AFISHA_TILDA_*).
@@ -93,7 +93,7 @@ async def get_tpost_urls(session: ClientSession, proxy: Optional[str]) -> Tuple[
     )
     anchor_urls = extract_tpost_urls_from_afisha(html)
     seen: set[str] = set()
-    merged: List[str] = []
+    merged: list[str] = []
     for u in feed_urls + anchor_urls:
         if u not in seen:
             seen.add(u)
@@ -108,7 +108,7 @@ async def get_tpost_urls(session: ClientSession, proxy: Optional[str]) -> Tuple[
     else:
         base_src = ""
 
-    tg_urls: List[str] = []
+    tg_urls: list[str] = []
     try:
         tg_urls = await fetch_tpost_urls_from_telegram_channels(session, proxy=proxy)
     except Exception:
@@ -121,7 +121,7 @@ async def get_tpost_urls(session: ClientSession, proxy: Optional[str]) -> Tuple[
             tg_added += 1
 
     if merged:
-        parts: List[str] = []
+        parts: list[str] = []
         if base_src:
             parts.append(base_src)
         else:
@@ -170,7 +170,9 @@ async def main() -> None:
                     print(f"  {url}: 0 событий (или исключён)")
             except ClientResponseError as e:
                 if e.status == 404:
-                    print(f"  {url}: 404 (страница не найдена — укажите реальные URL в .env AFISHA_TPOST_URLS)")
+                    print(
+                        f"  {url}: 404 (страница не найдена — укажите реальные URL в .env AFISHA_TPOST_URLS)"
+                    )
                 else:
                     print(f"  {url}: ошибка — {e.status} {e}")
             except Exception as e:

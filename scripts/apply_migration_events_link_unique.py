@@ -2,6 +2,7 @@
 Однократное применение migration_events_link_unique.sql (UNIQUE по events.link для upsert).
 Используйте, если парсер афиши падает с «нет уникального ограничения... ON CONFLICT».
 """
+
 import asyncio
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import asyncpg
 from dotenv import load_dotenv
 
 load_dotenv()
+
 
 async def main() -> None:
     url = os.getenv("DATABASE_URL")

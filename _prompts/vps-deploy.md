@@ -4,7 +4,7 @@
 
 Один раз настраиваете сервер, затем обновляете бота через `scp` или git pull.
 
-**VPS:** root@185.125.218.93 (подставьте свой хост при необходимости).
+**VPS:** задайте свой хост (например `root@YOUR_VPS_IP`); не храните реальный IP/домен в публичном репозитории.
 
 ---
 
@@ -43,7 +43,13 @@ cd /opt/myagkm-bot
 
 ## 3. Копирование проекта с ПК на VPS
 
-С **локального ПК** (PowerShell, каталог `D:\vibe-coding\myagkm`):
+С **локального ПК** (PowerShell, корень клона репозитория на ПК).
+
+Перед деплоем один раз задайте SSH-хост (не сохраняйте боевой хост/IP внутри файлов репозитория):
+
+```powershell
+$env:MYAGKM_VPS = "user@YOUR_VPS_IP_OR_HOSTNAME"
+```
 
 ### Рекомендуется: код + БД (миграции) + рестарт бота + парсер афиши
 
@@ -70,7 +76,7 @@ cd /opt/myagkm-bot
 Вручную (если не используете скрипт):
 
 ```powershell
-scp -r config.py db handlers main.py scripts services sql texts EnvExample requirements.txt root@185.125.218.93:/opt/myagkm-bot/
+scp -r config.py db handlers main.py scripts services sql texts EnvExample requirements.txt root@YOUR_VPS_IP:/opt/myagkm-bot/
 ```
 
 ---
@@ -261,8 +267,8 @@ systemctl restart myagkm-bot
 **Обновление только миграций и init_schema (без полного деплоя):** чтобы не появлялся запрос `mv: overwrite?`, копируйте файлы сразу в нужные каталоги. С ПК (PowerShell, из корня проекта):
 
 ```powershell
-scp sql/migration_dedupe_events_link.sql root@185.125.218.93:/opt/myagkm-bot/sql/
-scp scripts/init_schema.py root@185.125.218.93:/opt/myagkm-bot/scripts/
+scp sql/migration_dedupe_events_link.sql root@YOUR_VPS_IP:/opt/myagkm-bot/sql/
+scp scripts/init_schema.py root@YOUR_VPS_IP:/opt/myagkm-bot/scripts/
 ```
 
 Подставьте свои новые `.sql` из `sql/` при необходимости. Затем на VPS:

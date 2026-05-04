@@ -8,6 +8,7 @@
 - параметры ленты (если распознаны в HTML);
 - ссылки /tpost/ из разметки и сырого HTML.
 """
+
 import os
 import sys
 import urllib.request
@@ -24,7 +25,9 @@ UA = (
 
 
 def main() -> None:
-    req = urllib.request.Request(AFISHA, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"})
+    req = urllib.request.Request(
+        AFISHA, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml"}
+    )
     html = urllib.request.urlopen(req, timeout=35).read().decode("utf-8", "replace")
     meta = parse_tilda_afisha_feed_meta(html)
     print("Метаданные ленты Tilda (из HTML):", meta or "не найдены")

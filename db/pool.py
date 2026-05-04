@@ -1,8 +1,8 @@
 import os
-import asyncpg
-from typing import Optional
 
-_pool: Optional[asyncpg.Pool] = None
+import asyncpg
+
+_pool: asyncpg.Pool | None = None
 
 
 async def init_pool() -> asyncpg.Pool:

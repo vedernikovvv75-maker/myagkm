@@ -1,8 +1,15 @@
 # Копирование бота на VPS (без .env и .venv). Запуск: из корня проекта  .\scripts\deploy-to-vps.ps1
 # Перед первым запуском: на VPS выполнить шаги 1–2 из _prompts/vps-deploy.md (PostgreSQL, mkdir /opt/myagkm-bot)
+#
+# Не храните реальный хост/IP репозиторием. Перед запуском задайте:
+#   $env:MYAGKM_VPS = "root@your-server.example"
 
 $ErrorActionPreference = "Stop"
-$VPS = "root@185.125.218.93"
+if (-not $env:MYAGKM_VPS -or -not $env:MYAGKM_VPS.Trim()) {
+    Write-Error 'Задайте $env:MYAGKM_VPS (например user@hostname). Реальный VPS не коммитьте в файлы.'
+    exit 1
+}
+$VPS = $env:MYAGKM_VPS.Trim()
 $REMOTE_DIR = "/opt/myagkm-bot"
 
 # Корень проекта = родитель каталога scripts
@@ -11,7 +18,7 @@ if (-not (Test-Path "$projectRoot\main.py")) {
     $projectRoot = (Get-Location).Path
 }
 if (-not (Test-Path "$projectRoot\main.py")) {
-    Write-Error "Запустите из корня проекта (D:\vibe-coding\myagkm):  .\scripts\deploy-to-vps.ps1"
+    Write-Error "Запустите из корня репозитория: .\scripts\deploy-to-vps.ps1"
 }
 
 Push-Location $projectRoot

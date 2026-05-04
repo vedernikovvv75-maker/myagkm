@@ -1,12 +1,13 @@
 """Обработка произвольного текста: ответ через YandexGPT или подсказка использовать меню."""
-from aiogram import Router, F
+
+from aiogram import F, Router
 from aiogram.types import Message
 
+from db.interactions import log_interaction
+from db.reminders import get_reminder_event_titles_for_user
+from db.users import get_or_create_user, get_user_by_tg_id
 from handlers.keyboards import main_menu
 from services.yandex_gpt import get_completion, get_intent, get_interests_from_text
-from db.users import get_user_by_tg_id, get_or_create_user
-from db.reminders import get_reminder_event_titles_for_user
-from db.interactions import log_interaction
 
 router = Router(name="fallback")
 

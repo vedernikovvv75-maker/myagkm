@@ -2,6 +2,7 @@
 Однократное применение migration_events_extra.sql (добавляет is_pushkin_card, is_near_weekend в events).
 Используйте, если парсер афиши падает с UndefinedColumnError: is_near_weekend.
 """
+
 import asyncio
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import asyncpg
 from dotenv import load_dotenv
 
 load_dotenv()
+
 
 async def main() -> None:
     url = os.getenv("DATABASE_URL")

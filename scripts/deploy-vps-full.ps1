@@ -3,9 +3,15 @@
 #
 # Требования на VPS: уже созданы /opt/myagkm-bot, .venv, .env (BOT_TOKEN, DATABASE_URL), PostgreSQL, unit myagkm-bot.
 # См. _prompts/vps-deploy.md
+#
+# $env:MYAGKM_VPS = "root@your-server.example"
 
 $ErrorActionPreference = "Stop"
-$VPS = "root@185.125.218.93"
+if (-not $env:MYAGKM_VPS -or -not $env:MYAGKM_VPS.Trim()) {
+    Write-Error 'Задайте $env:MYAGKM_VPS перед запуском.'
+    exit 1
+}
+$VPS = $env:MYAGKM_VPS.Trim()
 $REMOTE_DIR = "/opt/myagkm-bot"
 
 $projectRoot = Split-Path $PSScriptRoot -Parent

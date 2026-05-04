@@ -1,14 +1,17 @@
 """
-События (афиша). Отбор по AFISHA_RULES: is_actual, не schedule/announcement,
-скрытие за EVENT_HIDE_HOURS_BEFORE_START до начала, дедупликация по (title, start_date, time_info).
+PostgreSQL accessors for museum events displayed in Telegram (weekly afisha + per-building visits).
+
+Отбор по AFISHA_RULES: `is_actual`, не schedule/announcement, скрытие за
+EVENT_HIDE_HOURS_BEFORE_START до начала, дедупликация по (title, start_date, time_info).
 """
-from datetime import date, datetime, timedelta, time as dt_time
-from typing import List, Optional, Tuple
-import asyncpg
 
 import re
+from datetime import date, datetime, timedelta
+from datetime import time as dt_time
 
-from config import TIMEZONE, EVENT_HIDE_HOURS_BEFORE_START, BUILDING_ADDRESSES
+import asyncpg
+
+from config import BUILDING_ADDRESSES, EVENT_HIDE_HOURS_BEFORE_START, TIMEZONE
 from db.pool import get_pool
 from services.building_hints import detect_building_id, effective_building_id_for_display
 from texts import event_dedupe_fingerprint
@@ -41,8 +44,18 @@ def _title_junk_score(title: str) -> int:
     t = (title or "").strip()
     months_pat = "|".join(
         [
-            "января", "февраля", "марта", "апреля", "мая", "июня",
-            "июля", "августа", "сентября", "октября", "ноября", "декабря",
+            "января",
+            "февраля",
+            "марта",
+            "апреля",
+            "мая",
+            "июня",
+            "июля",
+            "августа",
+            "сентября",
+            "октября",
+            "ноября",
+            "декабря",
         ]
     )
     if re.match(rf"^\d{{1,2}}\s+({months_pat})\s+в\s*\d{{1,2}}[.:]\d{{2}}", t, re.I):
@@ -52,7 +65,7 @@ def _title_junk_score(title: str) -> int:
     return 0
 
 
-def _preferred_building_from_title(title: str) -> Optional[int]:
+def _preferred_building_from_title(title: str) -> int | None:
     """Подсказка здания из текста названия (при выборе между дублями). Согласовано с services.building_hints."""
     return detect_building_id(title or "")
 
@@ -92,7 +105,7 @@ def _today_museum() -> date:
     return datetime.now(TIMEZONE).date()
 
 
-def _week_bounds_for_afisha(today: date) -> Tuple[date, date]:
+def _week_bounds_for_afisha(today: date) -> tuple[date, date]:
     """Границы недели для «Афиша на неделю»: пн–вс. В воскресенье и в пт с 17:00 (кроме последней пт месяца) — следующая неделя."""
     now = datetime.now(TIMEZONE)
     weekday = today.weekday()  # 0=пн, 6=вс
@@ -134,7 +147,7 @@ def _dedupe_events(rows: list) -> list:
     return [best[k] for k in order]
 
 
-async def get_events_for_week(limit: int = 80) -> List[asyncpg.Record]:
+async def get_events_for_week(limit: int = 80) -> list[asyncpg.Record]:
     """Афиша на неделю: start_date в границах недели по правилам AFISHA_RULES."""
     today = _today_museum()
     start, end = _week_bounds_for_afisha(today)
@@ -176,7 +189,7 @@ async def get_events_for_week(limit: int = 80) -> List[asyncpg.Record]:
     return _dedupe_events(out)
 
 
-async def get_events_by_building(building_id: int, limit: int = 20) -> List[asyncpg.Record]:
+async def get_events_by_building(building_id: int, limit: int = 20) -> list[asyncpg.Record]:
     """Мероприятия по зданию для «Спланировать визит»: та же календарная неделя, что и «Афиша на неделю»."""
     today = _today_museum()
     week_start, week_end = _week_bounds_for_afisha(today)
@@ -217,7 +230,7 @@ async def get_events_by_building(building_id: int, limit: int = 20) -> List[asyn
     return _dedupe_events(out)
 
 
-async def get_event_by_id(event_id: int) -> Optional[asyncpg.Record]:
+async def get_event_by_id(event_id: int) -> asyncpg.Record | None:
     pool = get_pool()
     row = await pool.fetchrow(
         "SELECT id, title, start_date, end_date, time_info, building_id, age_rating, ticket_url FROM events WHERE id = $1",
@@ -226,7 +239,7 @@ async def get_event_by_id(event_id: int) -> Optional[asyncpg.Record]:
     return row
 
 
-def format_event_address(building_id: Optional[int], title: Optional[str] = None) -> str:
+def format_event_address(building_id: int | None, title: str | None = None) -> str:
     """Адрес площадки; при title исправляет ошибочное building_id=1 по названию (старые записи БД)."""
     bid = effective_building_id_for_display(building_id, title)
     if bid is not None and bid in BUILDING_ADDRESSES:
@@ -234,7 +247,7 @@ def format_event_address(building_id: Optional[int], title: Optional[str] = None
     return "—"
 
 
-def event_start_datetime(ev: dict) -> Optional[datetime]:
+def event_start_datetime(ev: dict) -> datetime | None:
     """Дата и время начала мероприятия (timezone-aware) по start_date и time_info."""
     d = ev.get("start_date")
     if not d:

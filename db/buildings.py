@@ -1,17 +1,18 @@
 """Здания и расписание (opening_hours). day_of_week: 0=вс, 1=пн, ..., 6=сб."""
-from typing import List
+
 import asyncpg
+
 from db.pool import get_pool
 
 DAY_NAMES = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"]
 
 
-async def get_buildings() -> List[asyncpg.Record]:
+async def get_buildings() -> list[asyncpg.Record]:
     pool = get_pool()
     return await pool.fetch("SELECT id, name, address FROM buildings ORDER BY id")
 
 
-async def get_opening_hours_for_building(building_id: int) -> List[asyncpg.Record]:
+async def get_opening_hours_for_building(building_id: int) -> list[asyncpg.Record]:
     """Порядок: пн=1, вт=2, ..., вс=0 (как в seed). Вернём в порядке пн–вс для таблицы."""
     pool = get_pool()
     rows = await pool.fetch(

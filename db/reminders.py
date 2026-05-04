@@ -1,6 +1,10 @@
-"""Напоминания о мероприятиях: запись при нажатии кнопки, выборка к отправке."""
-from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+"""User reminders for museum events (DB CRUD + message text for outbound sends).
+
+Напоминания о мероприятиях: запись при нажатии кнопки, выборка к отправке.
+"""
+
+from datetime import datetime
+from typing import Any
 
 import asyncpg
 
@@ -36,7 +40,7 @@ async def upsert_reminder(
     )
 
 
-async def get_reminder_event_titles_for_user(user_id: int) -> List[str]:
+async def get_reminder_event_titles_for_user(user_id: int) -> list[str]:
     """Список названий мероприятий, на которые пользователь подписан (напоминания)."""
     pool = get_pool()
     rows = await pool.fetch(
@@ -52,7 +56,7 @@ async def get_reminder_event_titles_for_user(user_id: int) -> List[str]:
     return [str(r["title"]).strip() for r in rows if r.get("title")]
 
 
-def _event_start_dt(row: asyncpg.Record) -> Optional[datetime]:
+def _event_start_dt(row: asyncpg.Record) -> datetime | None:
     """Дата и время начала мероприятия по полям start_date и time_info."""
     d = row.get("start_date")
     if not d:
@@ -71,9 +75,9 @@ def _event_start_dt(row: asyncpg.Record) -> Optional[datetime]:
 
 
 async def get_due_reminders(
-    window_1d_hours: Tuple[float, float] = (22.0, 26.0),
-    window_3h_hours: Tuple[float, float] = (2.0, 4.0),
-) -> List[Dict[str, Any]]:
+    window_1d_hours: tuple[float, float] = (22.0, 26.0),
+    window_3h_hours: tuple[float, float] = (2.0, 4.0),
+) -> list[dict[str, Any]]:
     """
     Возвращает список напоминаний к отправке: записей с событием и пользователем,
     у которых начало мероприятия попадает в окно «за день» или «за 3 часа».
@@ -126,8 +130,8 @@ async def get_due_reminders(
 def format_reminder_message(
     title: str,
     start_date,
-    time_info: Optional[str],
-    building_id: Optional[int],
+    time_info: str | None,
+    building_id: int | None,
     kind: str,
 ) -> str:
     """Текст напоминания для отправки в Telegram (HTML)."""
@@ -141,7 +145,9 @@ def format_reminder_message(
     return f"{prefix}\n\n<b>{date_str}, {time_str}</b> {title}\n({addr})"
 
 
-async def mark_reminder_sent(reminder_id: int, sent_1d: bool = False, sent_3h: bool = False) -> None:
+async def mark_reminder_sent(
+    reminder_id: int, sent_1d: bool = False, sent_3h: bool = False
+) -> None:
     """Сбрасывает флаг(и) напоминания после отправки."""
     if not (sent_1d or sent_3h):
         return

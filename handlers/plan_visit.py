@@ -2,33 +2,41 @@
 Ветка «Спланировать визит»: выбор площадки (1️⃣2️⃣3️⃣) → расписание (таблица) + описание →
 при наличии мероприятий: список и карточка с напоминаниями; иначе «Информировать о мероприятиях».
 """
+
 import logging
+from datetime import date, datetime, timedelta
 
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
+from aiogram import F, Router
+from aiogram.types import CallbackQuery, Message
 
-from db.buildings import get_opening_hours_for_building
-from db.events import get_events_by_building, get_event_by_id, format_event_address, event_start_datetime
-from db.users import get_or_create_user
-from db.reminders import upsert_reminder, get_reminder_event_titles_for_user
-from services.yandex_gpt import get_recommendation_for_events
 from config import MONTH_GENITIVE, TIMEZONE
-from texts import format_event_title_html, strip_redundant_datetime_from_title, event_list_number_badge
+from db.buildings import get_opening_hours_for_building
+from db.events import (
+    event_start_datetime,
+    format_event_address,
+    get_event_by_id,
+    get_events_by_building,
+)
+from db.reminders import get_reminder_event_titles_for_user, upsert_reminder
+from db.users import get_or_create_user
+from handlers.keyboards import (
+    back_to_main,
+    event_card_reminders,
+    inform_about_events_button,
+    plan_events_buttons,
+    plan_visit_venues,
+)
+from services.yandex_gpt import get_recommendation_for_events
 from texts import (
-    format_schedule_table,
-    is_last_wednesday_of_month,
     PLACE_1_DESCRIPTION,
     PLACE_2_DESCRIPTION,
     PLACE_3_DESCRIPTION,
+    event_list_number_badge,
+    format_event_title_html,
+    format_schedule_table,
+    is_last_wednesday_of_month,
+    strip_redundant_datetime_from_title,
 )
-from handlers.keyboards import (
-    plan_visit_venues,
-    plan_events_buttons,
-    inform_about_events_button,
-    event_card_reminders,
-    back_to_main,
-)
-from datetime import date, datetime, timedelta
 
 router = Router(name="plan_visit")
 logger = logging.getLogger(__name__)
@@ -41,6 +49,7 @@ PLACE_DESCRIPTIONS = {
 
 # Порядок пн–вс для таблицы (соответствует get_opening_hours_for_building)
 DAY_LABELS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+
 
 def _format_event_line(ev: dict, index: int) -> str:
     """Одна строка списка (HTML): эмодзи, дата, время, название с <b>«...»</b>, возраст, адрес с новой строки."""
@@ -67,7 +76,11 @@ def _format_event_card(ev: dict) -> str:
     age = (ev.get("age_rating") or "").strip()
     title = strip_redundant_datetime_from_title(title_raw)
     title_html = format_event_title_html(title)
-    lines = [f"<b>{date_str}, {time_str}</b> {title_html}\n(<b>{addr}</b>){f', {age}' if age else ''}".rstrip(" ,")]
+    lines = [
+        f"<b>{date_str}, {time_str}</b> {title_html}\n(<b>{addr}</b>){f', {age}' if age else ''}".rstrip(
+            " ,"
+        )
+    ]
     if ev.get("ticket_url"):
         lines.append(f"🎫 Билеты: {ev['ticket_url']}")
     return "\n".join(lines)
@@ -136,7 +149,11 @@ async def plan_choose_venue(callback: CallbackQuery) -> None:
         )
         user_id = user_row["id"]
         reminder_titles = await get_reminder_event_titles_for_user(user_id)
-        user_context = "подписан на напоминания: " + "; ".join(reminder_titles[:5]) if reminder_titles else "новый посетитель"
+        user_context = (
+            "подписан на напоминания: " + "; ".join(reminder_titles[:5])
+            if reminder_titles
+            else "новый посетитель"
+        )
         events_summary = _build_events_summary_plan(events_list)
         recommendation = await get_recommendation_for_events(user_context, events_summary)
         if recommendation and recommendation.strip():
@@ -218,9 +235,16 @@ async def set_reminder(callback: CallbackQuery) -> None:
             first_name=callback.from_user.first_name,
         )
         user_id = user_row["id"]
-        await upsert_reminder(user_id=user_id, event_id=event_id, remind_1d=remind_1d, remind_3h=remind_3h)
+        await upsert_reminder(
+            user_id=user_id, event_id=event_id, remind_1d=remind_1d, remind_3h=remind_3h
+        )
     except Exception:
-        logger.exception("Failed to save reminder (tg_id=%s event_id=%s kind=%s)", callback.from_user.id, event_id, kind)
+        logger.exception(
+            "Failed to save reminder (tg_id=%s event_id=%s kind=%s)",
+            callback.from_user.id,
+            event_id,
+            kind,
+        )
         # Пользователю уже показали popup. Если сохранение не удалось — сообщим отдельным сообщением.
         await callback.message.answer("Не удалось сохранить напоминание. Попробуйте ещё раз позже.")
 
@@ -228,5 +252,6 @@ async def set_reminder(callback: CallbackQuery) -> None:
 @router.callback_query(F.data == "main_menu")
 async def inline_back_to_main(callback: CallbackQuery) -> None:
     from handlers.keyboards import main_menu
+
     await callback.message.answer("В главное меню 👇", reply_markup=main_menu())
     await callback.answer()

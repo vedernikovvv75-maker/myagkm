@@ -1,10 +1,10 @@
-from aiogram import Router, F
+from aiogram import F, Router
+from aiogram.filters import Command, CommandStart
 from aiogram.types import Message
-from aiogram.filters import CommandStart, Command
 
-from texts import get_welcome_greeting, get_welcome_body, get_consent_notice, get_pers_text
-from handlers.keyboards import main_menu
 from db.users import get_or_create_user
+from handlers.keyboards import main_menu
+from texts import get_consent_notice, get_pers_text, get_welcome_body, get_welcome_greeting
 
 router = Router(name="start")
 

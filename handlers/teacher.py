@@ -1,9 +1,10 @@
 """Ветка «Я школьный педагог»: список программ + телефон, кнопка «В главное меню»."""
-from aiogram import Router, F
+
+from aiogram import F, Router
 from aiogram.types import Message
 
-from texts import TEACHER_PROGRAMS
 from handlers.keyboards import back_to_main
+from texts import TEACHER_PROGRAMS
 
 router = Router(name="teacher")
 

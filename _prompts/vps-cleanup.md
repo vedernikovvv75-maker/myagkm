@@ -1,6 +1,6 @@
 # Очистка старого бота на VPS
 
-Выполнять команды **по SSH на VPS** (например `ssh root@185.125.218.93`).
+Выполнять команды **по SSH на VPS** (например `ssh root@YOUR_VPS_IP`).
 
 ---
 
@@ -10,7 +10,7 @@
 
 ```bash
 # С ПК (PowerShell в каталоге проекта):
-scp scripts/vps-cleanup.sh root@185.125.218.93:/tmp/
+scp scripts/vps-cleanup.sh root@YOUR_VPS_IP:/tmp/
 
 # На VPS (если скрипт ругается на $'\r' — сначала убрать Windows-переводы строк):
 sed -i 's/\r$//' /tmp/vps-cleanup.sh

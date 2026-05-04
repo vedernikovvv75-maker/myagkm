@@ -4,8 +4,14 @@
 # На VPS после копирования:  systemctl restart myagkm-bot
 # Опционально правка БД:      .venv/bin/python scripts/fix_mvi_zaly_building_id.py
 
+# $env:MYAGKM_VPS = "root@your-server.example"
+
 $ErrorActionPreference = "Stop"
-$VPS = "root@185.125.218.93"
+if (-not $env:MYAGKM_VPS -or -not $env:MYAGKM_VPS.Trim()) {
+    Write-Error 'Задайте $env:MYAGKM_VPS перед запуском.'
+    exit 1
+}
+$VPS = $env:MYAGKM_VPS.Trim()
 $REMOTE = "/opt/myagkm-bot"
 
 $projectRoot = Split-Path $PSScriptRoot -Parent

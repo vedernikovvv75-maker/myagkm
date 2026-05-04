@@ -4,6 +4,7 @@
 Запуск из корня проекта (нужен .env с DATABASE_URL):
   python scripts/fix_mvi_zaly_building_id.py
 """
+
 import asyncio
 import os
 import sys

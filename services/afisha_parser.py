@@ -1,14 +1,17 @@
 """
-Парсер афиши с myagkm.ru. Правила: _prompts/AFISHA_RULES.md.
-Источники: страницы tpost (https://myagkm.ru/tpost/...).
-Список URL карточек: API ленты Tilda + ссылки в HTML /afisha + ссылки myagkm.ru/tpost/ в постах каналов (t.me/s/…).
+Fetcher/parser for museum event pages (Tilda, tpost URLs, Telegram channel HTML).
+
+Persists normalized rows via asyncpg according to `_prompts/AFISHA_RULES.md`.
+
+Парсер афиши: tpost/Tilda/HTML + `t.me/s/…`. Список URL из лент и контента страниц.
 """
+
 import json
 import os
 import re
 import time
 from datetime import date
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 from urllib.parse import urljoin
 
 import aiohttp
@@ -31,7 +34,9 @@ CONTAINER_KEYWORDS = [
     "афиша на выходные",
     "афиша программ",
 ]
-EXCLUDE_KEYWORDS = EXCLUDE_PAGE_ENTIRELY + CONTAINER_KEYWORDS  # для обратной совместимости и fallback
+EXCLUDE_KEYWORDS = (
+    EXCLUDE_PAGE_ENTIRELY + CONTAINER_KEYWORDS
+)  # для обратной совместимости и fallback
 
 # Тип мероприятия по подстрокам в заголовке/тексте
 EVENT_TYPE_PATTERNS = [
@@ -44,8 +49,18 @@ EVENT_TYPE_PATTERNS = [
 
 MONTH_GENITIVE_RU = [
     "",
-    "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
 ]
 
 
@@ -94,7 +109,7 @@ def _is_publication_metadata_line(line: str) -> bool:
 def _resolve_event_building_id(
     event_title: str,
     source_line: str,
-    page_building_hint: Optional[int],
+    page_building_hint: int | None,
 ) -> int:
     """
     Площадка для одной строки мероприятия: сначала явные слова в названии/строке,
@@ -119,18 +134,16 @@ def _detect_event_type(title: str, text: str) -> str:
     return "event"
 
 
-def _detect_age_rating(text: str) -> Optional[str]:
+def _detect_age_rating(text: str) -> str | None:
     m = re.search(r"\b(0\+|6\+|12\+|16\+|18\+)\b", text, re.I)
     return m.group(1) if m else None
 
 
 def _detect_pushkin(text: str) -> bool:
-    return bool(
-        re.search(r"пушкинск(ая|ой)\s+карт|по\s+ПК|\(ПК\)", text, re.I)
-    )
+    return bool(re.search(r"пушкинск(ая|ой)\s+карт|по\s+ПК|\(ПК\)", text, re.I))
 
 
-def _find_ticket_url(soup: BeautifulSoup, base_url: str) -> Optional[str]:
+def _find_ticket_url(soup: BeautifulSoup, base_url: str) -> str | None:
     for a in soup.find_all("a", href=True):
         href = a.get("href", "")
         if any(x in href for x in ("clck.ru", "kassir", "ticket", "vmuzey", "vmusee")):
@@ -138,14 +151,14 @@ def _find_ticket_url(soup: BeautifulSoup, base_url: str) -> Optional[str]:
     return None
 
 
-def _parse_russian_date(day: int, month: int, year: int) -> Optional[date]:
+def _parse_russian_date(day: int, month: int, year: int) -> date | None:
     try:
         return date(year, month, day)
     except ValueError:
         return None
 
 
-def _extract_lecture_series_time(text: str) -> Optional[str]:
+def _extract_lecture_series_time(text: str) -> str | None:
     """Из заголовка вида «с 7 февраля по 12 декабря в 14:00» извлекает время 14:00 для программы лекций."""
     m = re.search(
         r"с\s+\d{1,2}\s+\S+\s+по\s+\d{1,2}\s+\S+\s+в\s+(\d{1,2})[.:](\d{2})",
@@ -164,19 +177,19 @@ def _extract_dates_and_events_from_text(
     text: str,
     title: str,
     link: str,
-    page_building_hint: Optional[int],
+    page_building_hint: int | None,
     event_type: str,
-    age_rating: Optional[str],
-    ticket_url: Optional[str],
+    age_rating: str | None,
+    ticket_url: str | None,
     is_pushkin: bool,
     year: int,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Разбирает текст страницы: даты (N марта, Суббота 14 марта, 14 и 15 марта), строки с временем и названием. Возвращает список событий."""
     events = []
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    current_dates: List[date] = []  # накопленные даты для следующих строк
+    current_dates: list[date] = []  # накопленные даты для следующих строк
     # Время для серии лекций («с X по Y в 14:00» + строки «N месяца – Название»)
-    default_lecture_time: Optional[str] = None
+    default_lecture_time: str | None = None
     if "программа лекций" in text.lower() or "лекторий" in title.lower():
         default_lecture_time = _extract_lecture_series_time(text)
         if default_lecture_time and not _is_museum_plausible_event_time(default_lecture_time):
@@ -193,7 +206,6 @@ def _extract_dates_and_events_from_text(
         r"(\d{1,2})\s+и\s+(\d{1,2})\s+(" + "|".join(MONTH_GENITIVE_RU[1:]) + r")",
         re.I,
     )
-    re_month_only = re.compile(r"^(\d{1,2})\s+(" + "|".join(MONTH_GENITIVE_RU[1:]) + r")$", re.I)
     # Строка «7 февраля – «Название лекции»» (программа лектория)
     re_date_dash_title = re.compile(
         r"^\s*\*?\s*(\d{1,2})\s+(" + "|".join(MONTH_GENITIVE_RU[1:]) + r")\s+[–\-]\s+(.+)",
@@ -207,28 +219,36 @@ def _extract_dates_and_events_from_text(
         # Программа лекций: «7 февраля – «Название лекции»» — одно событие на дату с общим временем из заголовка
         m_lecture = re_date_dash_title.search(line)
         if m_lecture and default_lecture_time:
-            d, mon, name_part = int(m_lecture.group(1)), m_lecture.group(2), m_lecture.group(3).strip()
+            d, mon, name_part = (
+                int(m_lecture.group(1)),
+                m_lecture.group(2),
+                m_lecture.group(3).strip(),
+            )
             month = MONTH_GENITIVE_RU.index(mon) if mon in MONTH_GENITIVE_RU else 0
             if month:
                 dt = _parse_russian_date(d, month, year)
                 if dt:
                     # Убираем кавычки и лишнее из названия («...» или лектор – ...)
-                    lecture_title = re.sub(r"^[«\"']?(.+?)[»\"']?\s*(?:\(лектор.*\))?\s*$", r"\1", name_part).strip()
+                    lecture_title = re.sub(
+                        r"^[«\"']?(.+?)[»\"']?\s*(?:\(лектор.*\))?\s*$", r"\1", name_part
+                    ).strip()
                     if not lecture_title:
                         lecture_title = title
                     ev_bid = _resolve_event_building_id(lecture_title, line, page_building_hint)
-                    events.append({
-                        "title": lecture_title,
-                        "start_date": dt,
-                        "end_date": None,
-                        "time_info": default_lecture_time,
-                        "link": link,
-                        "building_id": ev_bid,
-                        "event_type": event_type,
-                        "age_rating": age_rating,
-                        "ticket_url": ticket_url,
-                        "is_pushkin_card": is_pushkin,
-                    })
+                    events.append(
+                        {
+                            "title": lecture_title,
+                            "start_date": dt,
+                            "end_date": None,
+                            "time_info": default_lecture_time,
+                            "link": link,
+                            "building_id": ev_bid,
+                            "event_type": event_type,
+                            "age_rating": age_rating,
+                            "ticket_url": ticket_url,
+                            "is_pushkin_card": is_pushkin,
+                        }
+                    )
             continue
 
         # Два дня: "14 и 15 марта"
@@ -246,7 +266,11 @@ def _extract_dates_and_events_from_text(
 
         # Строка "N марта в HH:MM" — проверяем ДО "N марта", чтобы время из заголовка не терялось
         # (иначе "21 марта в 15:00 Концерт..." даёт только дату, а время подхватывается с другой строки, напр. 16:45)
-        m_in = re.search(r"(\d{1,2})\s+(" + "|".join(MONTH_GENITIVE_RU[1:]) + r")\s+в\s+(\d{1,2}[.:]\d{2})", line, re.I)
+        m_in = re.search(
+            r"(\d{1,2})\s+(" + "|".join(MONTH_GENITIVE_RU[1:]) + r")\s+в\s+(\d{1,2}[.:]\d{2})",
+            line,
+            re.I,
+        )
         if m_in:
             d, mon, t = int(m_in.group(1)), m_in.group(2), _normalize_time(m_in.group(3))
             month = MONTH_GENITIVE_RU.index(mon) if mon in MONTH_GENITIVE_RU else 0
@@ -254,18 +278,20 @@ def _extract_dates_and_events_from_text(
                 dt = _parse_russian_date(d, month, year)
                 if dt:
                     ev_bid = _resolve_event_building_id(title, line, page_building_hint)
-                    events.append({
-                        "title": title,
-                        "start_date": dt,
-                        "end_date": None,
-                        "time_info": t,
-                        "link": link,
-                        "building_id": ev_bid,
-                        "event_type": event_type,
-                        "age_rating": age_rating,
-                        "ticket_url": ticket_url,
-                        "is_pushkin_card": is_pushkin,
-                    })
+                    events.append(
+                        {
+                            "title": title,
+                            "start_date": dt,
+                            "end_date": None,
+                            "time_info": t,
+                            "link": link,
+                            "building_id": ev_bid,
+                            "event_type": event_type,
+                            "age_rating": age_rating,
+                            "ticket_url": ticket_url,
+                            "is_pushkin_card": is_pushkin,
+                        }
+                    )
             continue
 
         # Один день: "7 марта" или "Суббота, 14 марта"
@@ -280,7 +306,9 @@ def _extract_dates_and_events_from_text(
             continue
 
         # Строка с временем и названием: "12:00 Название" / "В 14:00 Название" / "11.00 и 14.00 Название"
-        time_matches = list(re.finditer(r"(?:в\s+)?(\d{1,2}[.:]\d{2})(?:\s+и\s+(\d{1,2}[.:]\d{2}))?", line, re.I))
+        time_matches = list(
+            re.finditer(r"(?:в\s+)?(\d{1,2}[.:]\d{2})(?:\s+и\s+(\d{1,2}[.:]\d{2}))?", line, re.I)
+        )
         if time_matches and current_dates:
             rest = line
             for tm in time_matches:
@@ -295,49 +323,57 @@ def _extract_dates_and_events_from_text(
                 if not name_part:
                     name_part = title
                 for d in current_dates:
-                    ev_bid = _resolve_event_building_id(name_part or title, line, page_building_hint)
-                    events.append({
-                        "title": name_part or title,
-                        "start_date": d,
-                        "end_date": None,
-                        "time_info": t1,
-                        "link": link,
-                        "building_id": ev_bid,
-                        "event_type": event_type,
-                        "age_rating": age_rating,
-                        "ticket_url": ticket_url,
-                        "is_pushkin_card": is_pushkin,
-                    })
-                    if t2:
-                        events.append({
+                    ev_bid = _resolve_event_building_id(
+                        name_part or title, line, page_building_hint
+                    )
+                    events.append(
+                        {
                             "title": name_part or title,
                             "start_date": d,
                             "end_date": None,
-                            "time_info": t2,
-                            "link": link + "#" + t2,
+                            "time_info": t1,
+                            "link": link,
                             "building_id": ev_bid,
                             "event_type": event_type,
                             "age_rating": age_rating,
                             "ticket_url": ticket_url,
                             "is_pushkin_card": is_pushkin,
-                        })
+                        }
+                    )
+                    if t2:
+                        events.append(
+                            {
+                                "title": name_part or title,
+                                "start_date": d,
+                                "end_date": None,
+                                "time_info": t2,
+                                "link": link + "#" + t2,
+                                "building_id": ev_bid,
+                                "event_type": event_type,
+                                "age_rating": age_rating,
+                                "ticket_url": ticket_url,
+                                "is_pushkin_card": is_pushkin,
+                            }
+                        )
             continue
 
     if not events and title and not any(kw in (title + text).lower() for kw in EXCLUDE_KEYWORDS):
         # Одно событие без конкретной даты (только заголовок)
         ev_bid = _resolve_event_building_id(title, title + "\n" + text, page_building_hint)
-        events.append({
-            "title": title,
-            "start_date": None,
-            "end_date": None,
-            "time_info": None,
-            "link": link,
-            "building_id": ev_bid,
-            "event_type": event_type,
-            "age_rating": age_rating,
-            "ticket_url": ticket_url,
-            "is_pushkin_card": is_pushkin,
-        })
+        events.append(
+            {
+                "title": title,
+                "start_date": None,
+                "end_date": None,
+                "time_info": None,
+                "link": link,
+                "building_id": ev_bid,
+                "event_type": event_type,
+                "age_rating": age_rating,
+                "ticket_url": ticket_url,
+                "is_pushkin_card": is_pushkin,
+            }
+        )
     return events
 
 
@@ -349,7 +385,7 @@ DEFAULT_HEADERS = {
 }
 
 
-async def fetch_page(session: aiohttp.ClientSession, url: str, proxy: Optional[str] = None) -> str:
+async def fetch_page(session: aiohttp.ClientSession, url: str, proxy: str | None = None) -> str:
     """Загружает HTML страницы."""
     kwargs = {"timeout": aiohttp.ClientTimeout(total=30), "headers": DEFAULT_HEADERS}
     if proxy:
@@ -359,15 +395,15 @@ async def fetch_page(session: aiohttp.ClientSession, url: str, proxy: Optional[s
         return await resp.text()
 
 
-def extract_tpost_urls_from_afisha(html: str, base_url: str = "https://myagkm.ru") -> List[str]:
+def extract_tpost_urls_from_afisha(html: str, base_url: str = "https://myagkm.ru") -> list[str]:
     """
     Извлекает из HTML страницы /afisha все ссылки на tpost (https://myagkm.ru/tpost/...).
     Правило: источники парсинга = страница /afisha + все гиперссылки в её контенте.
     Дополнительно: сырой поиск URL в HTML (на случай JSON/атрибутов без <a>).
     """
     soup = BeautifulSoup(html, "html.parser")
-    seen: Set[str] = set()
-    result: List[str] = []
+    seen: set[str] = set()
+    result: list[str] = []
 
     def add_url(full: str) -> None:
         full = full.split("#")[0].split("?")[0].rstrip("/")
@@ -406,7 +442,7 @@ def normalize_telegram_channel_username(part: str) -> str:
     return s
 
 
-def get_afisha_telegram_channel_usernames() -> List[str]:
+def get_afisha_telegram_channel_usernames() -> list[str]:
     """
     Каналы музея: из публичных постов t.me/s/<user> подтягиваются ссылки myagkm.ru/tpost/...
 
@@ -418,7 +454,7 @@ def get_afisha_telegram_channel_usernames() -> List[str]:
     if raw.lower() in ("-", "false", "0", "no", "off"):
         return []
     if raw:
-        out: List[str] = []
+        out: list[str] = []
         for p in raw.split(","):
             u = normalize_telegram_channel_username(p)
             if u and u not in out:
@@ -427,7 +463,7 @@ def get_afisha_telegram_channel_usernames() -> List[str]:
     return ["agkm1823", "kraeved4sky"]
 
 
-def _telegram_channel_next_before(html: str, username: str) -> Optional[str]:
+def _telegram_channel_next_before(html: str, username: str) -> str | None:
     """Параметр ?before= для предыдущей страницы ленты t.me/s/<username>."""
     soup = BeautifulSoup(html, "html.parser")
     prev = soup.find("link", rel="prev")
@@ -443,16 +479,16 @@ def _telegram_channel_next_before(html: str, username: str) -> Optional[str]:
             m = re.search(r"before=(\d+)", href)
             if m:
                 return m.group(1)
-    m = re.search(rf'https://t\.me/s/{re.escape(username)}\?before=(\d+)', html)
+    m = re.search(rf"https://t\.me/s/{re.escape(username)}\?before=(\d+)", html)
     return m.group(1) if m else None
 
 
 async def fetch_tpost_urls_from_telegram_channels(
     session: aiohttp.ClientSession,
     *,
-    proxy: Optional[str] = None,
-    usernames: Optional[List[str]] = None,
-) -> List[str]:
+    proxy: str | None = None,
+    usernames: list[str] | None = None,
+) -> list[str]:
     """
     Собирает URL карточек tpost из публичной веб-ленты Telegram-каналов.
     Источник: https://t.me/s/<username> (без Bot API и без входа в канал).
@@ -466,11 +502,11 @@ async def fetch_tpost_urls_from_telegram_channels(
         max_pages = 5
     max_pages = max(1, min(max_pages, 30))
 
-    seen: Set[str] = set()
-    collected: List[str] = []
+    seen: set[str] = set()
+    collected: list[str] = []
 
     for uname in names:
-        before: Optional[str] = None
+        before: str | None = None
         for _ in range(max_pages):
             url = f"https://t.me/s/{uname}"
             if before:
@@ -491,7 +527,7 @@ async def fetch_tpost_urls_from_telegram_channels(
     return collected
 
 
-def parse_tilda_afisha_feed_meta(html: str) -> Optional[Dict[str, str]]:
+def parse_tilda_afisha_feed_meta(html: str) -> dict[str, str] | None:
     """
     Из блока ленты Tilda на /afisha: feeduid, recid ленты, зона API (data-tilda-root-zone).
     """
@@ -531,13 +567,13 @@ def _tilda_feeds_api_host(root_zone: str) -> str:
 async def fetch_tpost_urls_via_tilda_feed(
     session: aiohttp.ClientSession,
     afisha_html: str,
-    proxy: Optional[str] = None,
+    proxy: str | None = None,
     *,
-    feeduid: Optional[str] = None,
-    recid: Optional[str] = None,
-    root_zone: Optional[str] = None,
+    feeduid: str | None = None,
+    recid: str | None = None,
+    root_zone: str | None = None,
     page_size: int = 60,
-) -> List[str]:
+) -> list[str]:
     """
     Загружает список карточек афиши через публичный GET /api/getfeed/ (лента Tilda на странице /afisha).
     """
@@ -557,13 +593,13 @@ async def fetch_tpost_urls_via_tilda_feed(
     if proxy:
         kwargs["proxy"] = proxy
 
-    collected: List[str] = []
-    seen: Set[str] = set()
-    slice_idx: Optional[int] = None
-    total_expected: Optional[int] = None
+    collected: list[str] = []
+    seen: set[str] = set()
+    slice_idx: int | None = None
+    total_expected: int | None = None
 
     for _ in range(15):
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "feeduid": feeduid,
             "recid": recid,
             "c": str(int(time.time() * 1000)),
@@ -600,7 +636,7 @@ async def fetch_tpost_urls_via_tilda_feed(
     return collected
 
 
-def parse_tpost_html(html: str, url: str, year: Optional[int] = None) -> List[Dict[str, Any]]:
+def parse_tpost_html(html: str, url: str, year: int | None = None) -> list[dict[str, Any]]:
     """Парсит HTML страницы tpost, возвращает список событий (словари для вставки в events)."""
     soup = BeautifulSoup(html, "html.parser")
     year = year or date.today().year
@@ -620,11 +656,7 @@ def parse_tpost_html(html: str, url: str, year: Optional[int] = None) -> List[Di
     title_lower = (title or "").lower()
     is_container_page = any(kw in title_lower for kw in CONTAINER_KEYWORDS)
     # На сводных страницах один раз упомянутый адрес главного корпуса не должен назначаться всем строкам.
-    page_building_hint = (
-        None
-        if is_container_page
-        else _detect_building_id(title + " " + main_text)
-    )
+    page_building_hint = None if is_container_page else _detect_building_id(title + " " + main_text)
     event_type = _detect_event_type(title, main_text)
     age_rating = _detect_age_rating(main_text)
     is_pushkin = _detect_pushkin(main_text)
@@ -643,7 +675,7 @@ def parse_tpost_html(html: str, url: str, year: Optional[int] = None) -> List[Di
     )
 
 
-async def save_events(pool: asyncpg.Pool, events: List[Dict[str, Any]]) -> int:
+async def save_events(pool: asyncpg.Pool, events: list[dict[str, Any]]) -> int:
     """Сохраняет события в БД. При наличии link — upsert, иначе insert. Возвращает количество обработанных."""
     count = 0
     for ev in events:
@@ -715,6 +747,7 @@ async def update_is_near_weekend(pool: asyncpg.Pool) -> None:
     """Для записей с is_actual=TRUE выставляет is_near_weekend: True если start_date в ближайшие 7 дней и сб/вс."""
     today = date.today()
     from datetime import timedelta
+
     end = today + timedelta(days=7)
     await pool.execute(
         """
@@ -742,7 +775,7 @@ async def deactivate_implausible_event_times(pool: asyncpg.Pool) -> int:
     rows = await pool.fetch(
         "SELECT id, time_info FROM events WHERE is_actual = TRUE AND time_info IS NOT NULL AND time_info <> ''"
     )
-    bad: List[int] = []
+    bad: list[int] = []
     for r in rows:
         if not _is_museum_plausible_event_time(str(r["time_info"])):
             bad.append(int(r["id"]))

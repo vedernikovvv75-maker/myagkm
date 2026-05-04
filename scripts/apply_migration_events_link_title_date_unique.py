@@ -3,6 +3,7 @@
 замена уникального индекса по link на составной (link, title, start_date, time_info) для upsert нескольких событий с одной страницы.
 Запуск: python scripts/apply_migration_events_link_title_date_unique.py
 """
+
 import asyncio
 import os
 from pathlib import Path
@@ -17,7 +18,11 @@ async def main() -> None:
     url = os.getenv("DATABASE_URL")
     if not url:
         raise SystemExit("DATABASE_URL not set. Create .env from EnvExample.")
-    path = Path(__file__).resolve().parent.parent / "sql" / "migration_events_link_title_date_unique.sql"
+    path = (
+        Path(__file__).resolve().parent.parent
+        / "sql"
+        / "migration_events_link_title_date_unique.sql"
+    )
     if not path.exists():
         raise SystemExit(f"Not found: {path}")
     conn = await asyncpg.connect(url, server_settings={"client_encoding": "UTF8"})

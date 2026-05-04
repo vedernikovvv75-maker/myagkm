@@ -1,18 +1,28 @@
 """
 Ветка «Афиша на неделю»: список с эмодзи → выбор по кнопке → карточка + билеты → «В главное меню».
 """
-from aiogram import Router, F
-from aiogram.types import Message, CallbackQuery
 
 from datetime import datetime, timedelta
 
-from db.events import get_events_for_week, get_event_by_id, format_event_address, event_start_datetime
-from db.users import get_or_create_user
-from db.reminders import get_reminder_event_titles_for_user
+from aiogram import F, Router
+from aiogram.types import CallbackQuery, Message
+
 from config import MONTH_GENITIVE, TIMEZONE
+from db.events import (
+    event_start_datetime,
+    format_event_address,
+    get_event_by_id,
+    get_events_for_week,
+)
+from db.reminders import get_reminder_event_titles_for_user
+from db.users import get_or_create_user
 from handlers.keyboards import afisha_events_buttons, back_to_main, event_card_reminders
-from texts import format_event_title_html, strip_redundant_datetime_from_title, event_list_number_badge
 from services.yandex_gpt import get_recommendation_for_events
+from texts import (
+    event_list_number_badge,
+    format_event_title_html,
+    strip_redundant_datetime_from_title,
+)
 
 router = Router(name="afisha")
 
@@ -51,7 +61,11 @@ def _format_event_card(ev: dict) -> str:
     addr = format_event_address(ev.get("building_id"), title_raw)
     age = (ev.get("age_rating") or "").strip()
     title_html = format_event_title_html(_event_title_stripped(ev))
-    lines = [f"<b>{date_str}, {time_str}</b> {title_html}\n(<b>{addr}</b>){f', {age}' if age else ''}".rstrip(" ,")]
+    lines = [
+        f"<b>{date_str}, {time_str}</b> {title_html}\n(<b>{addr}</b>){f', {age}' if age else ''}".rstrip(
+            " ,"
+        )
+    ]
     if ev.get("ticket_url"):
         lines.append(f"🎫 Билеты: {ev['ticket_url']}")
     return "\n".join(lines)
@@ -84,7 +98,11 @@ async def afisha_week(message: Message) -> None:
     )
     user_id = user_row["id"]
     reminder_titles = await get_reminder_event_titles_for_user(user_id)
-    user_context = "подписан на напоминания: " + "; ".join(reminder_titles[:5]) if reminder_titles else "новый посетитель"
+    user_context = (
+        "подписан на напоминания: " + "; ".join(reminder_titles[:5])
+        if reminder_titles
+        else "новый посетитель"
+    )
     events_summary = _build_events_summary(events_list)
     recommendation = await get_recommendation_for_events(user_context, events_summary)
     if recommendation and recommendation.strip():

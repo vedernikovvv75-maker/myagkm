@@ -1,16 +1,23 @@
 """
-HTTP-сервер для раздачи игры «Мемори» по пути /mem.
-Запускается при старте бота, порт — MEMORY_SERVER_PORT в .env (по умолчанию 8080).
+HTTP-сервер для игры «Мемори»: статика из ``static/mem/``.
+
+Маршруты: ``/mem/`` → ``index.html``; ``/mem/images.json``; ``/mem/images-data.json``;
+остальное — ``add_static`` под ``/mem/``. С ботом сервер стартует из ``main.py``.
+Порт: ``MEMORY_SERVER_PORT`` (8080). Отдельно: ``python static_server.py`` (``load_dotenv()``).
 """
+
+import asyncio
 import base64
 import io
 import logging
+import os
 from pathlib import Path
 
 from aiohttp import web
 
 try:
     from PIL import Image
+
     _HAS_PIL = True
 except ImportError:
     _HAS_PIL = False
@@ -31,7 +38,9 @@ def _list_mem_face_images_sorted(mem_images_dir: Path) -> list[Path]:
     paths = [
         p
         for p in mem_images_dir.iterdir()
-        if p.is_file() and p.suffix.lower() in _IMAGE_EXTENSIONS and not p.name.lower().startswith("rubashka")
+        if p.is_file()
+        and p.suffix.lower() in _IMAGE_EXTENSIONS
+        and not p.name.lower().startswith("rubashka")
     ]
     paths.sort(key=lambda p: p.name)
     return paths
@@ -69,7 +78,13 @@ async def _mem_images_data_json(request: web.Request) -> web.Response:
     """Все лицевые картинки одним ответом в base64 data URL (уменьшенные для мобильного WebView)."""
     mem_images_dir = _STATIC_DIR / "mem" / "images"
     out = []
-    mime_by_ext = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+    mime_by_ext = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+    }
     for p in _list_mem_face_images_sorted(mem_images_dir):
         try:
             raw = p.read_bytes()
@@ -131,7 +146,9 @@ async def start_static_server(port: int = 8080, host: str = "0.0.0.0") -> bool:
         _runner = runner
         _site = site
         if try_port != port:
-            logger.info("Игра Мемори (mem): http://%s:%s/mem/ (порт %s был занят)", host, try_port, port)
+            logger.info(
+                "Игра Мемори (mem): http://%s:%s/mem/ (порт %s был занят)", host, try_port, port
+            )
         else:
             logger.info("Игра Мемори: http://%s:%s/mem/", host, try_port)
         return True
@@ -147,3 +164,26 @@ async def stop_static_server():
         _runner = None
         _site = None
         logger.info("Сервер статики (mem) остановлен.")
+
+
+async def _standalone_main() -> None:
+    from dotenv import load_dotenv
+
+    load_dotenv()
+    logging.basicConfig(level=logging.INFO)
+    port = int(os.getenv("MEMORY_SERVER_PORT", "8080"))
+    if not await start_static_server(port=port):
+        raise SystemExit(1)
+    try:
+        await asyncio.sleep(float("inf"))
+    except asyncio.CancelledError:
+        pass
+    finally:
+        await stop_static_server()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(_standalone_main())
+    except KeyboardInterrupt:
+        pass

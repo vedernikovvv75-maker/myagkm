@@ -3,11 +3,13 @@
 Запуск: python scripts/show_events.py
 Требуется: .env с DATABASE_URL.
 """
+
 import asyncio
 import os
 import sys
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -32,7 +34,9 @@ async def main() -> None:
         """)
         print(f"Всего записей в events: {len(rows)}\n")
         for r in rows:
-            print(f"ID {r['id']} | is_actual={r['is_actual']} | {r['start_date']} | {r['time_info'] or '—'} | building_id={r['building_id']}")
+            print(
+                f"ID {r['id']} | is_actual={r['is_actual']} | {r['start_date']} | {r['time_info'] or '—'} | building_id={r['building_id']}"
+            )
             print(f"   {r['title']}")
             print(f"   link: {r['link'] or '—'}")
             print()

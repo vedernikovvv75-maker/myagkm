@@ -1,8 +1,9 @@
-"""
-Применение схемы PostgreSQL с нуля.
-Читает DATABASE_URL из .env, выполняет sql/schema.sql и миграции по порядку.
+"""Bootstrap PostgreSQL schema for the bot (`schema.sql` + migrations + optional seeds).
+
+Применение с нуля: `DATABASE_URL` из `.env`, порядок файлов см. SQL_ORDER в коде.
 Кодировка клиента: UTF-8.
 """
+
 import asyncio
 import os
 from pathlib import Path
@@ -55,7 +56,7 @@ async def main() -> None:
         print("\nПроверьте:")
         print("  • Запущен ли сервер PostgreSQL (localhost:5432 или хост из DATABASE_URL).")
         print("  • Верны ли в .env хост, порт, пользователь и пароль в DATABASE_URL.")
-        raise SystemExit(1)
+        raise SystemExit(1) from e
     try:
         for name in SQL_ORDER + SEED_OPTIONAL:
             path = SQL_DIR / name

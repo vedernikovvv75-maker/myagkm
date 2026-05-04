@@ -1,5 +1,6 @@
 """События взаимодействия пользователей с ботом (логирование для лидогенерации и аналитики)."""
-from typing import Any, Dict, Optional
+
+from typing import Any
 
 from db.pool import get_pool
 
@@ -7,8 +8,8 @@ from db.pool import get_pool
 async def log_interaction(
     user_id: int,
     interaction_type: str,
-    content_id: Optional[int] = None,
-    metadata: Optional[Dict[str, Any]] = None,
+    content_id: int | None = None,
+    metadata: dict[str, Any] | None = None,
 ) -> None:
     """Записывает событие взаимодействия в таблицу interactions."""
     pool = get_pool()

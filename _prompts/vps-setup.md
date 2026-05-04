@@ -1,6 +1,6 @@
 # Установка на VPS: PostgreSQL и бот
 
-Выполняйте команды **в SSH-сессии на VPS** (root@185.125.218.93).
+Выполняйте команды **в SSH-сессии на VPS** (root@YOUR_VPS_IP).
 
 ---
 
@@ -39,10 +39,10 @@ find /home -maxdepth 4 -type d -name "*bot*" 2>/dev/null
 find /var -maxdepth 4 -type d -name "*bot*" 2>/dev/null
 ```
 
-Затем с **локального ПК** (PowerShell в `D:\vibe-coding\myagkm`) скачайте бота с VPS:
+Затем с **локального ПК** (PowerShell в каталоге клона репозитория) скачайте бота с VPS:
 
 ```powershell
-scp -r root@185.125.218.93:/путь/к/боту/* .
+scp -r root@YOUR_VPS_IP:/путь/к/боту/* .
 ```
 
 **Вариант Б.** Клонировать бота из Git на VPS:
@@ -53,10 +53,10 @@ cd /opt   # или /var/www, /home — куда привычнее
 git clone https://URL_ВАШЕГО_РЕПОЗИТОРИЯ.git myagkm-bot
 ```
 
-Потом с ПК скачать в `D:\vibe-coding\myagkm`:
+Потом с ПК скачать в локальный каталог проекта:
 
 ```powershell
-scp -r root@185.125.218.93:/opt/myagkm-bot/* .
+scp -r root@YOUR_VPS_IP:/opt/myagkm-bot/* .
 ```
 
 ---
@@ -94,4 +94,4 @@ ufw allow 5432/tcp && ufw reload
 
 ---
 
-Сначала выполните шаги 1 и 2 на VPS. Напишите, где сейчас лежит бот (путь на VPS или ссылка на репозиторий) — подскажу точные команды для скачивания в `D:\vibe-coding\myagkm`.
+Сначала выполните шаги 1 и 2 на VPS. Напишите, где сейчас лежит бот (путь на VPS или ссылка на репозиторий) — подскажу точные команды для скачивания в локальный каталог проекта.

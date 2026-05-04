@@ -1,16 +1,13 @@
 """
 Тексты бота: приветствие, расписание таблицей (HTML красный/зелёный), программы для педагогов.
 """
+
 import re
 from datetime import date
-from typing import Optional, Tuple
 
 from config import (
-    TIMEZONE,
-    WEEKDAY_NOMINATIVE,
-    WEEKDAY_GENITIVE,
     MONTH_GENITIVE,
-    BUILDING_ADDRESSES,
+    WEEKDAY_NOMINATIVE,
 )
 
 # Номера в списках мероприятий: 1️⃣…🔟, затем 1️⃣1️⃣, 1️⃣2️⃣, …
@@ -138,7 +135,7 @@ def strip_redundant_datetime_from_title(title: str) -> str:
     return s
 
 
-def normalize_time_for_dedupe(time_info: Optional[str]) -> str:
+def normalize_time_for_dedupe(time_info: str | None) -> str:
     """Приводит time_info к виду H:MM для сравнения дублей."""
     if not time_info:
         return ""
@@ -180,13 +177,14 @@ def normalize_title_for_dedupe(title: str) -> str:
     return s
 
 
-def event_dedupe_fingerprint(title: Optional[str], time_info: Optional[str]) -> Tuple[str, str]:
+def event_dedupe_fingerprint(title: str | None, time_info: str | None) -> tuple[str, str]:
     """Ключ для дедупликации в выдаче: (нормализованное название, нормализованное время)."""
     return (normalize_title_for_dedupe(title or ""), normalize_time_for_dedupe(time_info))
 
 
 def _last_wednesday_of_month(year: int, month: int) -> date:
     from calendar import monthrange
+
     last = date(year, month, monthrange(year, month)[1])
     # от последнего дня отступаем до среды (2)
     while last.weekday() != 2:
@@ -229,6 +227,7 @@ def is_last_wednesday_of_month(today: date) -> bool:
     if today.weekday() != 2:  # не среда
         return False
     from calendar import monthrange
+
     last_day = date(today.year, today.month, monthrange(today.year, today.month)[1])
     while last_day.weekday() != 2:
         last_day = date(today.year, today.month, last_day.day - 1)

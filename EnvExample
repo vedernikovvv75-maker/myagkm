@@ -1,8 +1,13 @@
 # Шаблон переменных окружения → скопируйте в файл ".env" и заполните (см. _prompts/NEW_BOT_CHECKLIST.md).
 # Рекомендуется Python 3.10+ на сервере.
+#
+# Реальные токены, пароли БД и id администраторов не хранятся в git: только в вашем локальном ".env".
 
-# Токен бота Telegram (получить у @BotFather → /newbot)
+# Токен бота Telegram (получить у @BotFather → /newbot); в репозитории значение должно быть пустым.
 BOT_TOKEN=
+
+# Опционально: через запятую Telegram user id администраторов (если добавите поддержку в коде).
+# ADMIN_TG_IDS=
 
 # Подключение к PostgreSQL
 DATABASE_URL=postgresql://user:password@localhost:5432/myagkm
@@ -10,8 +15,8 @@ DATABASE_URL=postgresql://user:password@localhost:5432/myagkm
 # Часовой пояс музея (Asia/Barnaul = +7)
 TZ=Asia/Barnaul
 
-# URL анкеты «Я уже был / сейчас в музее» (по умолчанию — форма Минкультуры МКРФ)
-# SURVEY_URL=https://forms.mkrf.ru/e/2579/xTPLeBU7/?ap_orgcode=111006
+# URL анкеты «Я уже был / сейчас в музее». Если не задать — в боте показывается заглушка.
+# SURVEY_URL=https://forms.example.com/your-museum-survey
 
 # Прокси для api.telegram.org — в РФ почти обязателен (иначе SSL timeout / Cannot connect to host).
 # Запустите VPN/локальный прокси и укажите адрес, например:
@@ -34,9 +39,9 @@ TZ=Asia/Barnaul
 # Сколько страниц ленты t.me/s на канал (по умолчанию 5, макс. 30)
 # AFISHA_TELEGRAM_PAGES=5
 
-# Опционально: переопределить ленту Tilda на /afisha (обычно не нужно — берётся из HTML страницы)
-# AFISHA_TILDA_FEEDUID=650211107501
-# AFISHA_TILDA_RECID=853359937
+# Опционально: переопределить ленту Tilda на /afisha (свои идентификаторы с вашего сайта на Tilda)
+# AFISHA_TILDA_FEEDUID=
+# AFISHA_TILDA_RECID=
 # AFISHA_TILDA_ROOT_ZONE=com
 
 # Опционально: прокси только для парсера афиши (если нужен отдельно от TELEGRAM_PROXY)

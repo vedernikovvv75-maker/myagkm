@@ -5,11 +5,13 @@
 Рекомендуется cron каждые 10–15 мин, например: */15 * * * * cd /opt/myagkm-bot && .venv/bin/python scripts/send_reminders.py
 Требуется: .env с BOT_TOKEN, DATABASE_URL.
 """
+
 import asyncio
 import os
 import sys
 
 from dotenv import load_dotenv
+
 load_dotenv()
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -19,10 +21,10 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.enums import ParseMode
 
-from db.pool import init_pool, close_pool
+from db.pool import close_pool, init_pool
 from db.reminders import (
-    get_due_reminders,
     format_reminder_message,
+    get_due_reminders,
     mark_reminder_sent,
 )
 
@@ -47,20 +49,28 @@ async def main() -> None:
         due = await get_due_reminders()
         sent = 0
         for item in due:
-            msg_1d = format_reminder_message(
-                item["title"],
-                item["start_date"],
-                item["time_info"],
-                item["building_id"],
-                "1d",
-            ) if item["send_1d"] else None
-            msg_3h = format_reminder_message(
-                item["title"],
-                item["start_date"],
-                item["time_info"],
-                item["building_id"],
-                "3h",
-            ) if item["send_3h"] else None
+            msg_1d = (
+                format_reminder_message(
+                    item["title"],
+                    item["start_date"],
+                    item["time_info"],
+                    item["building_id"],
+                    "1d",
+                )
+                if item["send_1d"]
+                else None
+            )
+            msg_3h = (
+                format_reminder_message(
+                    item["title"],
+                    item["start_date"],
+                    item["time_info"],
+                    item["building_id"],
+                    "3h",
+                )
+                if item["send_3h"]
+                else None
+            )
             try:
                 if msg_1d:
                     await bot.send_message(chat_id=item["tg_id"], text=msg_1d)

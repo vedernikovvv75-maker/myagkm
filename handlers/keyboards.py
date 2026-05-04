@@ -1,10 +1,14 @@
 """
 Клавиатуры бота. При каждом переходе показывается только текущий экран (предыдущие не накапливаются).
 """
-from typing import Optional
 
-from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
-from aiogram.utils.keyboard import ReplyKeyboardBuilder, InlineKeyboardBuilder
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
+from aiogram.utils.keyboard import InlineKeyboardBuilder, ReplyKeyboardBuilder
 
 from texts import event_list_number_badge
 
@@ -63,9 +67,15 @@ def plan_events_buttons(events: list) -> InlineKeyboardMarkup:
 
 def inform_about_events_button() -> InlineKeyboardMarkup:
     """Кнопка «Информировать о мероприятиях» (подписка)."""
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Информировать о мероприятиях", callback_data="inform_events")]
-    ])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Информировать о мероприятиях", callback_data="inform_events"
+                )
+            ]
+        ]
+    )
 
 
 def event_card_reminders(
@@ -82,17 +92,25 @@ def event_card_reminders(
     if show_remind_1d or show_remind_3h:
         row = []
         if show_remind_1d:
-            row.append(InlineKeyboardButton(text="Напомнить за день", callback_data=f"remind_1d_{event_id}"))
+            row.append(
+                InlineKeyboardButton(
+                    text="Напомнить за день", callback_data=f"remind_1d_{event_id}"
+                )
+            )
         if show_remind_3h:
-            row.append(InlineKeyboardButton(text="Напомнить за три часа", callback_data=f"remind_3h_{event_id}"))
+            row.append(
+                InlineKeyboardButton(
+                    text="Напомнить за три часа", callback_data=f"remind_3h_{event_id}"
+                )
+            )
         builder.row(*row)
     return builder.as_markup()
 
 
-def survey_button(url: str) -> Optional[InlineKeyboardMarkup]:
+def survey_button(url: str) -> InlineKeyboardMarkup | None:
     """Кнопка-ссылка на анкету. Если url пустой — None."""
     if not url or not url.startswith("http"):
         return None
-    return InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="Я уже был / сейчас в музее", url=url)]
-    ])
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="Я уже был / сейчас в музее", url=url)]]
+    )

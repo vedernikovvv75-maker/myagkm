@@ -2,14 +2,14 @@
 Подсказки площадки музея по тексту (название мероприятия, строка афиши).
 Используются парсером афиши и отображением адреса (исправление старых записей в БД).
 """
+
 import re
 import unicodedata
-from typing import Dict, Optional, Tuple
 
 # Порядок: сначала Ползунова, МВИ, главный корпус
-_BUILDING_DETECTION_ORDER: Tuple[int, ...] = (3, 2, 1)
+_BUILDING_DETECTION_ORDER: tuple[int, ...] = (3, 2, 1)
 
-BUILDING_HINTS: Dict[int, Tuple[str, ...]] = {
+BUILDING_HINTS: dict[int, tuple[str, ...]] = {
     1: ("красноармейский", "постоянные экспозиции"),
     2: (
         "комсомольский",
@@ -64,7 +64,7 @@ def normalize_text_for_building_hints(text: str) -> str:
     return t
 
 
-def detect_building_id(text: str) -> Optional[int]:
+def detect_building_id(text: str) -> int | None:
     """Определяет building_id по подсказкам или None."""
     t = normalize_text_for_building_hints(text)
     if not t:
@@ -77,9 +77,9 @@ def detect_building_id(text: str) -> Optional[int]:
 
 
 def effective_building_id_for_display(
-    building_id: Optional[int],
-    title: Optional[str],
-) -> Optional[int]:
+    building_id: int | None,
+    title: str | None,
+) -> int | None:
     """
     Если в БД ошибочно стоит главный корпус (1), а по названию явно МВИ (2) или Ползунова (3) —
     показываем правильную площадку. Не перетираем уже верные 2/3.

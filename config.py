@@ -1,10 +1,11 @@
 # Конфигурация бота АГКМ. Использовать load_dotenv() при старте приложения.
 import os
-from datetime import timezone, timedelta
+from datetime import timedelta, timezone
 
 # Часовой пояс музея (+7, Asia/Barnaul). На Windows без tzdata используем фиксированный offset.
 try:
     from zoneinfo import ZoneInfo
+
     _tz_name = os.getenv("TZ", "Asia/Barnaul")
     TIMEZONE = ZoneInfo(_tz_name)
 except Exception:
@@ -44,6 +45,16 @@ WEEKDAY_NOMINATIVE = [
 # Месяцы в родительном падеже (1-based)
 MONTH_GENITIVE = [
     "",
-    "января", "февраля", "марта", "апреля", "мая", "июня",
-    "июля", "августа", "сентября", "октября", "ноября", "декабря",
+    "января",
+    "февраля",
+    "марта",
+    "апреля",
+    "мая",
+    "июня",
+    "июля",
+    "августа",
+    "сентября",
+    "октября",
+    "ноября",
+    "декабря",
 ]

@@ -1,12 +1,15 @@
 """
-Вызов YandexGPT по REST API (aiohttp).
-Переменные окружения: YANDEX_GPT_API_KEY, YANDEX_GPT_FOLDER_ID (load_dotenv при старте приложения).
+Yandex GPT completion client (aiohttp): intent/snippet helpers for the fallback handler.
+
+Env: ``YANDEX_GPT_API_KEY``, ``YANDEX_GPT_FOLDER_ID`` (filled after ``load_dotenv()`` in ``main.py``).
+
+Вызов REST API Яндекс Foundation Models для ответов бота-помощника музея.
 """
+
 import json
+import logging
 import os
 import re
-import logging
-from typing import Optional
 
 import aiohttp
 
@@ -30,10 +33,16 @@ CTA_INSTRUCTION = (
     "подписаться на напоминание о мероприятии, перейти в «Спланировать визит», посмотреть афишу."
 )
 
-VALID_INTENTS = frozenset({
-    "question_schedule", "question_exhibition", "want_booking",
-    "complaint", "chitchat", "other",
-})
+VALID_INTENTS = frozenset(
+    {
+        "question_schedule",
+        "question_exhibition",
+        "want_booking",
+        "complaint",
+        "chitchat",
+        "other",
+    }
+)
 
 INTENT_PROMPT = """Определи намерение пользователя по сообщению.
 Варианты: question_schedule, question_exhibition, want_booking, complaint, chitchat, other.
@@ -43,7 +52,9 @@ INTERESTS_PROMPT = """Из сообщения извлеки: темы инте�
 Ответь строго в формате JSON, без комментариев: {"topics": [], "visit_date": null, "visit_type": null}."""
 
 
-async def _completion_request(system_text: str, user_text: str, max_tokens: int = MAX_TOKENS) -> Optional[str]:
+async def _completion_request(
+    system_text: str, user_text: str, max_tokens: int = MAX_TOKENS
+) -> str | None:
     """Общий запрос к YandexGPT completion API. Возвращает текст ответа или None."""
     api_key = (os.getenv("YANDEX_GPT_API_KEY") or "").strip()
     folder_id = (os.getenv("YANDEX_GPT_FOLDER_ID") or "").strip()
@@ -94,7 +105,7 @@ async def _completion_request(system_text: str, user_text: str, max_tokens: int 
         return None
 
 
-async def get_completion(user_text: str, context_for_system: Optional[str] = None) -> Optional[str]:
+async def get_completion(user_text: str, context_for_system: str | None = None) -> str | None:
     """
     Отправляет запрос в YandexGPT, возвращает текст ответа или None при ошибке/отсутствии ключей.
     Если передан context_for_system, он добавляется в системный промпт (контекст лида + инструкция CTA).
@@ -106,7 +117,7 @@ async def get_completion(user_text: str, context_for_system: Optional[str] = Non
     return await _completion_request(system, user_text)
 
 
-async def get_intent(user_text: str) -> Optional[str]:
+async def get_intent(user_text: str) -> str | None:
     """Определяет намерение пользователя. Возвращает код из VALID_INTENTS или other/None."""
     reply = await _completion_request(INTENT_PROMPT, user_text, max_tokens=50)
     if not reply:
@@ -117,7 +128,7 @@ async def get_intent(user_text: str) -> Optional[str]:
     return word if word in VALID_INTENTS else "other"
 
 
-async def get_interests_from_text(user_text: str) -> Optional[dict]:
+async def get_interests_from_text(user_text: str) -> dict | None:
     """Извлекает из текста интересы (topics, visit_date, visit_type). Возвращает dict или None."""
     reply = await _completion_request(INTERESTS_PROMPT, user_text, max_tokens=300)
     if not reply:
@@ -136,7 +147,7 @@ async def get_interests_from_text(user_text: str) -> Optional[dict]:
     return None
 
 
-async def get_recommendation_for_events(user_context: str, events_summary: str) -> Optional[str]:
+async def get_recommendation_for_events(user_context: str, events_summary: str) -> str | None:
     """Персональная рекомендация 1–2 мероприятий из списка по контексту пользователя."""
     system_rec = "Ты помощник музея АГКМ. Дай короткую персональную рекомендацию по мероприятиям."
     user_msg = (
@@ -150,7 +161,7 @@ async def get_recommendation_for_events(user_context: str, events_summary: str) 
 
 async def generate_broadcast_text(
     segment: str, event_title: str, event_description: str = ""
-) -> Optional[str]:
+) -> str | None:
     """Генерирует короткий текст рассылки по сегменту и мероприятию (для скриптов/scheduled_posts)."""
     user_msg = (
         f"Напиши одно-два предложения для рассылки в Telegram о мероприятии музея АГКМ.\n"
