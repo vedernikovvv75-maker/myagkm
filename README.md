@@ -2,7 +2,7 @@
 
 Reusable Telegram bot template for museums: events, visit planning, educator programs, surveys, reminders, optional LLM replies, static assets for a simple in-app game. Configure for your institution via env and database.
 
-## О проекте (для портфолио)
+## О проекте
 
 **Название:** Telegram Museum Assistant — шаблон бота для музеев
 
@@ -12,21 +12,21 @@ Reusable Telegram bot template for museums: events, visit planning, educator pro
 
 - Сделать переиспользуемый шаблон бота, который можно адаптировать под любой музей через `.env` и базу данных.
 - Реализовать сценарии: события, экскурсии, программы для школьников/педагогов, опросы, напоминания.
-- Подготовить статические ресурсы для простого in-app мини-игрового опыта (например, викторина / игра «Мемори» по экспонатам).
+- Подготовить статические ресурсы для простого in-app мини-игрового опыта.
 
 **Результат:**
 
 - Готовый Telegram-бот-шаблон, который можно быстро развернуть и настроить под конкретный музей.
 - Структурированный код: handlers, services, db-слой, SQL-скрипты, встроенный HTTP-сервер для раздачи ассетов игры.
-- Возможность расширения: подключение LLM-ответов (Yandex GPT), кастомные сценарии, интеграция с сайтом или CRM музея.
+- Возможность расширения: подключение LLM-ответов Yandex GPT, кастомные сценарии, интеграция с сайтом или CRM музея.
 
 **Использованные технологии:**
 
 - Python 3.10+, **aiogram 3**, aiohttp, python-dotenv
 - **PostgreSQL** через asyncpg
-- Парсинг афиши: BeautifulSoup, aiohttp (лента сайта / Telegram-каналы)
-- Скрипты **PowerShell** и **shell** для деплоя и парсинга (`scripts/*.ps1`, `scripts/run_parse_afisha.sh`)
-- HTML + aiohttp-сервер для статики игры «Мемори» (`/mem/`)
+- Парсинг афиши: BeautifulSoup, aiohttp — лента сайта и Telegram-каналы
+- Скрипты **PowerShell** и **shell** для деплоя и парсинга: `scripts/*.ps1`, `scripts/run_parse_afisha.sh`
+- HTML + aiohttp-сервер для статики игры «Мемори», путь `/mem/`
 
 ## Основные сценарии бота
 
